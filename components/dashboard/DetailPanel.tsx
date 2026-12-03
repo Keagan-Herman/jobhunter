@@ -207,7 +207,7 @@ export function DetailPanel({
     }, 1000)
   }
 
-  // Shared panel content — closes over all state and handlers
+  // Shared panel content, closes over all state and handlers
   const panelContent = (
     <>
       {/* Header */}

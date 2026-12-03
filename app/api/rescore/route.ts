@@ -56,7 +56,7 @@ Respond ONLY with valid JSON, no markdown:
         rescoredCount++
       } catch (err: unknown) {
         const message = err instanceof Error ? err.message : String(err)
-        console.log(`RESCORE FAILED: ${job.title} — ${message.slice(0, 50)}`)
+        console.log(`RESCORE FAILED: ${job.title}, ${message.slice(0, 50)}`)
       }
     }
 
