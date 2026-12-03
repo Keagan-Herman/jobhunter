@@ -44,6 +44,23 @@ export default function OnboardingPage() {
   const handleImportCV = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    await importCV(file)
+    e.target.value = ''
+  }
+
+  const handleUseSampleCV = async () => {
+    setImportError('')
+    try {
+      const res = await fetch('/sample-cv.pdf')
+      if (!res.ok) throw new Error('Could not load the sample CV.')
+      const blob = await res.blob()
+      await importCV(new File([blob], 'sample-cv.pdf', { type: 'application/pdf' }))
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Could not load the sample CV.')
+    }
+  }
+
+  const importCV = async (file: File) => {
     setImporting(true)
     setImportError('')
     setImportStep('Reading source...')
@@ -95,7 +112,6 @@ export default function OnboardingPage() {
       clearTimers()
       setImporting(false)
     }
-    if (e.target) e.target.value = ''
   }
 
   const handleSave = async () => {
@@ -201,6 +217,14 @@ export default function OnboardingPage() {
                     Upload CV / Resume
                     <input type="file" accept=".pdf" onChange={handleImportCV} disabled={importing} className="hidden" />
                   </label>
+                  <div className="mt-4">
+                    <button type="button" onClick={handleUseSampleCV} className="font-mono text-[11px] font-bold tracking-[2px] uppercase text-[#c5a059] underline underline-offset-4 hover:text-[#1a1a1a]">
+                      Or try a sample CV
+                    </button>
+                  </div>
+                  <div className="text-[11px] text-[#888] mt-5 font-mono leading-[1.5]">
+                    Demo: your profile is private to this browser and may reset at any time.
+                  </div>
                 </>
               )}
 
