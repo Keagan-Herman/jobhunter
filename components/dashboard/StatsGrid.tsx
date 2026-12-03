@@ -1,9 +1,9 @@
 export function StatsGrid({ stats }: { stats: { pending: number, applied: number, interviewing: number, total: number } }) {
   const items = [
-    { label: 'Total Listings', value: stats.total, color: 'text-[#1a1a1a]', border: 'border-[#e2e2d9]' },
-    { label: 'Pending Review', value: stats.pending, color: 'text-[#8a6e30]', border: 'border-[#c5a059]/20' },
-    { label: 'Applications', value: stats.applied, color: 'text-[#2b6777]', border: 'border-[#2b6777]/20' },
-    { label: 'Interviews', value: stats.interviewing, color: 'text-[#bc243c]', border: 'border-[#bc243c]/20' },
+    { label: 'Total Listings', value: stats.total, color: 'text-ink', border: 'border-line' },
+    { label: 'Pending Review', value: stats.pending, color: 'text-accent-ink', border: 'border-[#c5a059]/20' },
+    { label: 'Applications', value: stats.applied, color: 'text-info', border: 'border-[#2b6777]/20' },
+    { label: 'Interviews', value: stats.interviewing, color: 'text-danger', border: 'border-[#bc243c]/20' },
   ]
 
   return (
@@ -21,7 +21,7 @@ export function StatsGrid({ stats }: { stats: { pending: number, applied: number
           </div>
 
           {/* Klimt Decorative Dot */}
-          <div className="absolute top-2 right-2 w-1.5 h-1.5 bg-[#e2e2d9] rounded-full" />
+          <div className="absolute top-2 right-2 w-1.5 h-1.5 bg-line rounded-full" />
         </div>
       ))}
     </div>

@@ -316,7 +316,7 @@ export default function DashboardPage() {
     focusedJobIndexRef.current = focusedJobIndex
 
     return (
-        <div className="min-h-screen bg-surface-2 text-ink font-sans selection:bg-[#c5a05920] selection:text-[#1a1a1a]">
+        <div className="min-h-screen bg-surface-2 text-ink font-sans selection:bg-[#c5a05920] selection:text-ink">
             {/* Background Grid & Organic Accents */}
             <div className="fixed inset-0 z-0 pointer-events-none grid-overlay opacity-30" />
             <div className="fixed inset-0 z-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 60% 50% at 100% 0%, rgba(197,160,89,0.06) 0%, transparent 70%), radial-gradient(ellipse 60% 50% at 0% 100%, rgba(43,103,119,0.06) 0%, transparent 70%)' }} />
@@ -325,17 +325,17 @@ export default function DashboardPage() {
         <div className="relative z-10 max-w-7xl mx-auto px-6 py-12 md:px-8 space-y-12">
                 <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
                     <div className="flex flex-wrap items-center gap-6 min-h-[48px]">
-                        <h1 className="font-syne text-4xl font-bold tracking-tight text-[#1a1a1a] flex items-center gap-1">
-                            Job<span className="text-[#c5a059] italic">Hunter</span>
+                        <h1 className="font-syne text-4xl font-bold tracking-tight text-ink flex items-center gap-1">
+                            Job<span className="text-accent-ink italic">Hunter</span>
                         </h1>
 
-                        <div className="h-8 w-px bg-[#e2e2d9] hidden md:block" />
+                        <div className="h-8 w-px bg-line hidden md:block" />
 
                         <div className="flex items-center gap-3">
                             {activeProcess && (
-                                <div className="flex items-center gap-3 matte-surface border-[#d1d1ca] px-4 py-2 rounded-sm shadow-sm animate-in fade-in duration-500">
+                                <div className="flex items-center gap-3 matte-surface border-line-strong px-4 py-2 rounded-sm shadow-sm animate-in fade-in duration-500">
                                     <div className="w-2.5 h-2.5 bg-[#c5a059] animate-pulse" />
-                                    <span className="text-[10px] text-[#4a4a4a] font-mono font-bold tracking-[2px] uppercase">
+                                    <span className="text-[10px] text-ink-secondary font-mono font-bold tracking-[2px] uppercase">
                                         {activeProcess === 'scanning' ? 'Scanning Sources' : activeProcess === 'rescoring' ? 'Recalibrating' : 'Processing Content'}
                                     </span>
                                 </div>
@@ -346,19 +346,19 @@ export default function DashboardPage() {
                     <div className="flex items-center gap-6 flex-wrap">
                         <div className="flex items-center gap-4">
                             <button onClick={handleScan} disabled={scanning}
-                                    className={"group relative px-8 py-3 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-all duration-300 shadow-sm " + (scanning ? 'bg-[#f0f0eb] text-[#666] cursor-not-allowed' : 'bg-[#1a1a1a] text-[#f8f8f4] hover:bg-[#c5a059] active:scale-95')}>
+                                    className={"group relative px-8 py-3 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-all duration-300 shadow-sm " + (scanning ? 'bg-surface-3 text-ink-muted cursor-not-allowed' : 'bg-ink text-ink-inverse hover:bg-[#c5a059] active:scale-95')}>
                                 {scanning ? 'Processing...' : 'Scan Sources'}
                             </button>
 
                             <button onClick={handleRescore} disabled={rescoring}
-                                    className="px-6 py-3 rounded-sm border border-[#e2e2d9] bg-white text-[#4a4a4a] font-mono text-[11px] font-bold tracking-[2px] uppercase hover:bg-[#f8f8f4] transition-all disabled:opacity-50 active:scale-95 tactile-pop">
+                                    className="px-6 py-3 rounded-sm border border-line bg-surface-1 text-ink-secondary font-mono text-[11px] font-bold tracking-[2px] uppercase hover:bg-surface-2 transition-all disabled:opacity-50 active:scale-95 tactile-pop">
                                 {rescoring ? 'Calibrating...' : 'Recalibrate'}
                             </button>
                         </div>
 
-                        <div className="h-8 w-px bg-[#e2e2d9] hidden sm:block" />
+                        <div className="h-8 w-px bg-line hidden sm:block" />
 
-                        <button onClick={() => router.push('/profile')} className="px-6 py-3 rounded-sm bg-[#f0f0eb] border border-[#d1d1ca] text-[#4a4a4a] font-mono text-[11px] font-bold tracking-[1px] hover:bg-[#e2e2d9] transition-all active:scale-95">Settings</button>
+                        <button onClick={() => router.push('/profile')} className="px-6 py-3 rounded-sm bg-surface-3 border border-line-strong text-ink-secondary font-mono text-[11px] font-bold tracking-[1px] hover:bg-line transition-all active:scale-95">Settings</button>
                     </div>
                 </header>
 
@@ -373,11 +373,11 @@ export default function DashboardPage() {
                 {firstTime && (
                     <div className="matte-surface border-[#c5a059]/30 rounded-sm p-8 flex flex-col md:flex-row items-center justify-between gap-8 shadow-md">
                         <div>
-                            <div className="font-syne font-bold text-lg text-[#1a1a1a] mb-2 tracking-tight">Configuration Complete</div>
-                            <div className="text-xs text-[#666] font-sans">Initialize your first automated job search to begin.</div>
+                            <div className="font-syne font-bold text-lg text-ink mb-2 tracking-tight">Configuration Complete</div>
+                            <div className="text-xs text-ink-muted font-sans">Initialize your first automated job search to begin.</div>
                         </div>
                         <button onClick={() => { setFirstTime(false); handleScan() }}
-                                className="bg-[#1a1a1a] text-[#f8f8f4] px-8 py-4 rounded-sm font-mono text-xs font-bold tracking-[2px] uppercase hover:bg-[#c5a059] transition-all shadow-lg">Begin Analysis</button>
+                                className="bg-ink text-ink-inverse px-8 py-4 rounded-sm font-mono text-xs font-bold tracking-[2px] uppercase hover:bg-[#c5a059] transition-all shadow-lg">Begin Analysis</button>
                     </div>
                 )}
 
@@ -388,15 +388,15 @@ export default function DashboardPage() {
 
                     {/* Left column: tabs + search + job list */}
                     <div className={`space-y-8 ${selected ? 'lg:w-[400px] lg:shrink-0' : ''}`}>
-                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#e2e2d9] pb-px">
+                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-px">
                             <div role="tablist" className="flex flex-wrap gap-6 md:gap-8 overflow-x-auto scrollbar-hide">
                             {(['pending', 'applied', 'interviewing', 'skipped'] as const).map(tab => (
                                 <button key={tab}
                                         role="tab"
                                         aria-selected={activeTab === tab}
                                         onClick={() => { setActiveTab(tab) }}
-                                        className={"pb-5 min-h-[44px] font-sans text-[12px] font-medium tracking-[0.5px] uppercase transition-all relative shrink-0 " + (activeTab === tab ? 'text-[#1a1a1a]' : 'text-[#666] hover:text-[#444]')}>
-                                    {tab} <span className={"ml-2 px-1.5 py-0.5 rounded-sm text-[9px] " + (activeTab === tab ? 'bg-[#1a1a1a] text-[#f8f8f4]' : 'bg-[#e2e2d9] text-[#666]')}>{jobs.filter(j => j.status === tab).length}</span>
+                                        className={"pb-5 min-h-[44px] font-sans text-[12px] font-medium tracking-[0.5px] uppercase transition-all relative shrink-0 " + (activeTab === tab ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary')}>
+                                    {tab} <span className={"ml-2 px-1.5 py-0.5 rounded-sm text-[9px] " + (activeTab === tab ? 'bg-ink text-ink-inverse' : 'bg-line text-ink-muted')}>{jobs.filter(j => j.status === tab).length}</span>
                                     {activeTab === tab && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#c5a059]" />}
                                 </button>
                             ))}
@@ -411,13 +411,13 @@ export default function DashboardPage() {
                                         placeholder="Search jobs..."
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="w-full bg-transparent border-none outline-none font-sans text-[13px] text-[#1a1a1a] placeholder:text-[#555]"
+                                        className="w-full bg-transparent border-none outline-none font-sans text-[13px] text-ink placeholder:text-ink-secondary"
                                     />
-                                    <div className="absolute -bottom-1 left-0 right-0 h-px bg-[#e2e2d9]" />
+                                    <div className="absolute -bottom-1 left-0 right-0 h-px bg-line" />
                                     {searchQuery && (
                                         <button
                                             onClick={() => setSearchQuery('')}
-                                            className="absolute right-0 top-0 text-[#ccc] hover:text-[#1a1a1a] transition-colors"
+                                            className="absolute right-0 top-0 text-ink-muted hover:text-ink transition-colors"
                                         >
                                             ×
                                         </button>
@@ -426,7 +426,7 @@ export default function DashboardPage() {
                             </div>
                         </div>
 
-                        <div className="bg-white rounded-sm overflow-hidden h-[calc(100vh-380px)] min-h-[300px] max-h-[calc(100vh-8rem)] flex flex-col relative tactile-pop">
+                        <div className="bg-surface-1 rounded-sm overflow-hidden h-[calc(100vh-380px)] min-h-[300px] max-h-[calc(100vh-8rem)] flex flex-col relative tactile-pop">
                             {loading ? (
                                 <div className="overflow-hidden flex-1">
                                     {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)}
@@ -434,18 +434,18 @@ export default function DashboardPage() {
                             ) : filteredJobs.length === 0 ? (
                                 <div className="py-24 text-center flex-1 flex flex-col items-center justify-center px-12 animate-in fade-in duration-700">
                                     <div className="relative mb-8" aria-hidden="true">
-                                        <div className="w-20 h-20 bg-[#f0f0eb] border border-[#d1d1ca] flex items-center justify-center text-3xl grayscale opacity-40">
+                                        <div className="w-20 h-20 bg-surface-3 border border-line-strong flex items-center justify-center text-3xl grayscale opacity-40">
                                             {activeTab === 'pending' ? '🔍' : activeTab === 'applied' ? '✉️' : activeTab === 'interviewing' ? '🤝' : '⏭️'}
                                         </div>
                                     </div>
-                                    <h3 className="font-syne font-bold text-xl text-[#1a1a1a] mb-4 tracking-tight">No {activeTab} records</h3>
-                                    <p className="text-sm text-[#666] font-sans mb-12 max-w-xs leading-relaxed">
+                                    <h3 className="font-syne font-bold text-xl text-ink mb-4 tracking-tight">No {activeTab} records</h3>
+                                    <p className="text-sm text-ink-muted font-sans mb-12 max-w-xs leading-relaxed">
                                         {activeTab === 'pending'
                                             ? 'Initiate a job search scan to identify matching opportunities.'
                                             : "No items found in " + activeTab + "."}
                                     </p>
                                     {activeTab === 'pending' && (
-                                        <button onClick={handleScan} className="bg-[#1a1a1a] text-[#f8f8f4] px-10 py-4 rounded-sm font-mono text-[11px] font-bold uppercase tracking-[3px] hover:bg-[#c5a059] transition-all shadow-md">
+                                        <button onClick={handleScan} className="bg-ink text-ink-inverse px-10 py-4 rounded-sm font-mono text-[11px] font-bold uppercase tracking-[3px] hover:bg-[#c5a059] transition-all shadow-md">
                                             Scan Now
                                         </button>
                                     )}
@@ -473,10 +473,10 @@ export default function DashboardPage() {
                                             )}
                                         />
                                     </div>
-                                    <div className="shrink-0 border-t border-[#e2e2d9] px-6 py-3 flex items-center gap-5 bg-[#f8f8f4]" aria-hidden="true">
+                                    <div className="shrink-0 border-t border-line px-6 py-3 flex items-center gap-5 bg-surface-2" aria-hidden="true">
                                         {[['J/K', 'navigate'], ['↵', 'open'], ['/', 'search'], ['Esc', 'close']].map(([key, label]) => (
-                                            <span key={key} className="flex items-center gap-1.5 text-[10px] text-[#666] font-mono">
-                                                <kbd className="px-1.5 py-0.5 bg-white border border-[#e2e2d9] text-[10px] font-mono text-[#4a4a4a]">{key}</kbd>
+                                            <span key={key} className="flex items-center gap-1.5 text-[10px] text-ink-muted font-mono">
+                                                <kbd className="px-1.5 py-0.5 bg-surface-1 border border-line text-[10px] font-mono text-ink-secondary">{key}</kbd>
                                                 {label}
                                             </span>
                                         ))}
@@ -488,7 +488,7 @@ export default function DashboardPage() {
 
                     {/* Right column: detail panel sidebar (desktop only) */}
                     {selected && (
-                        <div className="hidden lg:flex lg:flex-1 lg:flex-col lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:min-h-[400px] lg:overflow-hidden lg:border-l lg:border-[#e2e2d9]">
+                        <div className="hidden lg:flex lg:flex-1 lg:flex-col lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:min-h-[400px] lg:overflow-hidden lg:border-l lg:border-line">
                             <DetailPanel
                                 job={selected}
                                 mode="sidebar"

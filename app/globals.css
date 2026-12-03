@@ -13,6 +13,24 @@
   --color-muted: #e2e2d9;
   --color-matte-grey: #4a4a4a;
 
+  /* Semantic colours. Components use these, never raw hex, so both themes work.
+     Dark values live in the prefers-color-scheme block below. */
+  --color-surface-1: #ffffff;
+  --color-surface-2: #f8f8f4;
+  --color-surface-3: #f0f0eb;
+  --color-ink: #1a1a1a;
+  --color-ink-secondary: #4a4a4a;  /* 9.7:1 on surface-2 */
+  --color-ink-muted: #666666;      /* 5.4:1 on surface-1, 5.1:1 on surface-3 */
+  --color-ink-inverse: #f8f8f4;    /* text on bg-ink buttons and chips */
+  --color-line: #e2e2d9;
+  --color-line-strong: #d1d1ca;
+  --color-accent-ink: #8a6e30;     /* gold used as text: 4.8:1 on surface-1 */
+  --color-accent-on-ink: #c5a059;  /* gold text on a bg-ink chip */
+  --color-info: #2b6777;
+  --color-danger: #bc243c;
+  --color-highlight: #f5f0e8;
+  --color-highlight-focus: #faf5ec;
+
   --radius-xl: 0.5rem;
   --radius-2xl: 0.75rem;
   --radius-3xl: 1rem;
@@ -21,25 +39,18 @@
 }
 
 @layer utilities {
-  /* Semantic token utilities, respond to dark mode via :root var swaps */
-  .bg-surface-1 { background: var(--color-surface-1); }
-  .bg-surface-2 { background: var(--color-surface-2); }
-  .bg-surface-3 { background: var(--color-surface-3); }
-  .text-ink { color: var(--color-text-primary); }
-  .text-ink-secondary { color: var(--color-text-secondary); }
-  .text-ink-muted { color: var(--color-text-muted); }
-  .border-subtle { border-color: var(--color-border); }
-  .border-strong { border-color: var(--color-border-strong); }
+  .border-subtle { border-color: var(--color-line); }
+  .border-strong { border-color: var(--color-line-strong); }
 
   .bg-glass {
-    background: rgba(248, 248, 244, 0.8);
+    background: color-mix(in srgb, var(--color-surface-2) 80%, transparent);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--color-line);
   }
 
   .border-premium {
-    border: 1px solid var(--color-muted);
+    border: 1px solid var(--color-line);
   }
 
   .text-glow-gold {
@@ -51,16 +62,16 @@
   }
 
   .tactile-inset {
-    box-shadow: inset 2px 2px 5px rgba(0,0,0,0.05), inset -2px -2px 5px rgba(255,255,255,0.8);
+    box-shadow: var(--shadow-inset);
   }
 
   .tactile-pop {
-    box-shadow: 4px 4px 10px rgba(0,0,0,0.03), -4px -4px 10px rgba(255,255,255,0.9);
+    box-shadow: var(--shadow-raised);
   }
 
   .matte-surface {
-    background: #f0f0eb;
-    border: 1px solid #d1d1ca;
+    background: var(--color-surface-3);
+    border: 1px solid var(--color-line-strong);
   }
 
   @keyframes float {
@@ -136,25 +147,14 @@
 }
 
 :root {
+  color-scheme: light dark;
+
   --background: #f8f8f4;
   --foreground: #1a1a1a;
 
-  /* Semantic color tokens */
-  --color-text-primary: #1a1a1a;
-  --color-text-secondary: #4a4a4a;  /* 9.7:1 on #f8f8f4 */
-  --color-text-muted: #666666;      /* 6.3:1 on #f8f8f4 */
-  --color-text-placeholder: #888888; /* 3.3:1 on white, placeholder text only (WCAG exempt per 1.4.3), never for body copy */
-
-  --color-surface-1: #ffffff;
-  --color-surface-2: #f8f8f4;
-  --color-surface-3: #f0f0eb;
-  --color-border: #e2e2d9;
-  --color-border-strong: #d1d1ca;
-
-  --color-accent: #c5a059;
-  --color-accent-hover: #b8903e;
-  --color-success: #2b6777;
-  --color-danger: #bc243c;
+  /* Elevation: a soft drop shadow, no light-side highlight (that reads as a glow on dark) */
+  --shadow-raised: 0 1px 2px rgba(26, 26, 26, 0.06), 0 2px 8px rgba(26, 26, 26, 0.04);
+  --shadow-inset: inset 0 1px 3px rgba(26, 26, 26, 0.08);
 
   /* Z-index scale */
   --z-sticky: 10;
@@ -170,21 +170,24 @@
     --background: #141412;
     --foreground: #f0f0eb;
 
-    --color-text-primary: #f0f0eb;
-    --color-text-secondary: #c8c8c0;
-    --color-text-muted: #8a8a80;
-    --color-text-placeholder: #6a6a62;
-
     --color-surface-1: #1e1e1a;
     --color-surface-2: #141412;
     --color-surface-3: #242420;
-    --color-border: #2e2e28;
-    --color-border-strong: #3a3a32;
+    --color-ink: #f0f0eb;
+    --color-ink-secondary: #c8c8c0;
+    --color-ink-muted: #9a9a90;      /* 6.0:1 on surface-1 */
+    --color-ink-inverse: #141412;
+    --color-line: #2e2e28;
+    --color-line-strong: #3d3d34;
+    --color-accent-ink: #d4b06a;
+    --color-accent-on-ink: #7a5f24;  /* gold text on a cream bg-ink chip: 4.9:1 */
+    --color-info: #5fb0c4;
+    --color-danger: #ec5d72;
+    --color-highlight: #2a2619;
+    --color-highlight-focus: #262218;
 
-    --color-accent: #c5a059;
-    --color-accent-hover: #d4b06a;
-    --color-success: #3d8a9e;
-    --color-danger: #d4354d;
+    --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+    --shadow-inset: inset 0 1px 3px rgba(0, 0, 0, 0.5);
   }
 }
 
@@ -207,8 +210,8 @@ body {
 /* Swiss Grid Influence */
 .grid-overlay {
   background-image:
-    linear-gradient(rgba(0,0,0,0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0,0,0,0.02) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--color-ink) 4%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--color-ink) 4%, transparent) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 
@@ -226,6 +229,6 @@ body {
 }
 
 ::selection {
-  background-color: rgba(197, 160, 89, 0.2);
-  color: #1a1a1a;
+  background-color: rgba(197, 160, 89, 0.3);
+  color: var(--color-ink);
 }
