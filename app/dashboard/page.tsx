@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { StatsGrid } from '@/components/dashboard/StatsGrid'
 import { JobCard } from '@/components/dashboard/JobCard'
 import { SkeletonRow } from '@/components/dashboard/Skeleton'
+import { ProcessStatus } from '@/components/dashboard/ProcessStatus'
 import { List } from 'react-window'
 import { DetailPanel } from '@/components/dashboard/DetailPanel'
 import { SkipModal } from '@/components/dashboard/SkipModal'
@@ -12,6 +13,13 @@ import { Notification, NotificationType } from '@/components/dashboard/Notificat
 
 import { Job, Profile } from '@/types'
 import { AllJobsResponse, ScanResponse, RescoreResponse, ProfileResponse } from '@/types/api'
+
+function toRequestErrorMessage(err: unknown, action: string): string {
+    if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        return `${action} took too long. Please try again in a moment.`
+    }
+    return err instanceof Error ? err.message : `${action} failed`
+}
 
 export default function DashboardPage() {
     const [jobs, setJobs] = useState<Job[]>([])
@@ -135,11 +143,13 @@ export default function DashboardPage() {
         setActiveProcess('scanning')
         setNotification(null)
         try {
-            const res = await fetch('/api/jobs')
+            // Just over the server's 60s limit so the spinner can never hang indefinitely
+            const res = await fetch('/api/jobs', { signal: AbortSignal.timeout(70_000) })
             const data = await res.json() as ScanResponse
             if (res.ok && data.success) {
+                const more = data.deferred ? `, ${data.deferred} more will be scored on the next scan` : ''
                 setNotification({
-                    message: `Found ${data.found} jobs, saved ${data.saved} new`,
+                    message: `Found ${data.found} jobs, saved ${data.saved} new${more}`,
                     type: 'success'
                 })
                 await fetchJobs()
@@ -147,7 +157,7 @@ export default function DashboardPage() {
                 setNotification({ message: data.error || 'Scan failed', type: 'error' })
             }
         } catch (err) {
-            setNotification({ message: err instanceof Error ? err.message : 'Scan failed', type: 'error' })
+            setNotification({ message: toRequestErrorMessage(err, 'Scan'), type: 'error' })
         } finally {
             setScanning(false)
             setActiveProcess(null)
@@ -159,7 +169,7 @@ export default function DashboardPage() {
         setActiveProcess('rescoring')
         setNotification(null)
         try {
-            const res = await fetch('/api/rescore', { method: 'POST' })
+            const res = await fetch('/api/rescore', { method: 'POST', signal: AbortSignal.timeout(70_000) })
             const data = await res.json() as RescoreResponse
             if (data.success) {
                 setNotification({
@@ -171,7 +181,7 @@ export default function DashboardPage() {
                 setNotification({ message: data.message || data.error || 'Rescore failed', type: 'error' })
             }
         } catch (err) {
-            setNotification({ message: err instanceof Error ? err.message : 'Rescore failed', type: 'error' })
+            setNotification({ message: toRequestErrorMessage(err, 'Rescore'), type: 'error' })
         } finally {
             setRescoring(false)
             setActiveProcess(null)
@@ -205,6 +215,12 @@ export default function DashboardPage() {
                 setActiveProcess(null)
             }
         }
+    }
+
+    const handleGenerateError = (message: string) => {
+        setGenerating(false)
+        setActiveProcess(null)
+        setNotification({ message, type: 'error' })
     }
 
     const handleStatusUpdate = async (jobId: string, status: Job['status'], reason?: string) => {
@@ -331,23 +347,13 @@ export default function DashboardPage() {
 
                         <div className="h-8 w-px bg-line hidden md:block" />
 
-                        <div className="flex items-center gap-3">
-                            {activeProcess && (
-                                <div className="flex items-center gap-3 matte-surface border-line-strong px-4 py-2 rounded-sm shadow-sm animate-in fade-in duration-500">
-                                    <div className="w-2.5 h-2.5 bg-[#c5a059] animate-pulse" />
-                                    <span className="text-[10px] text-ink-secondary font-mono font-bold tracking-[2px] uppercase">
-                                        {activeProcess === 'scanning' ? 'Scanning Sources' : activeProcess === 'rescoring' ? 'Recalibrating' : 'Processing Content'}
-                                    </span>
-                                </div>
-                            )}
-                        </div>
                     </div>
 
                     <div className="flex items-center gap-6 flex-wrap">
                         <div className="flex items-center gap-4">
                             <button onClick={handleScan} disabled={scanning}
                                     className={"group relative px-8 py-3 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-all duration-300 shadow-sm " + (scanning ? 'bg-surface-3 text-ink-muted cursor-not-allowed' : 'bg-ink text-ink-inverse hover:bg-[#c5a059] active:scale-95')}>
-                                {scanning ? 'Processing...' : 'Scan Sources'}
+                                {scanning ? 'Scanning...' : 'Scan Sources'}
                             </button>
 
                             <button onClick={handleRescore} disabled={rescoring}
@@ -361,6 +367,10 @@ export default function DashboardPage() {
                         <button onClick={() => router.push('/profile')} className="px-6 py-3 rounded-sm bg-surface-3 border border-line-strong text-ink-secondary font-mono text-[11px] font-bold tracking-[1px] hover:bg-line transition-all active:scale-95">Settings</button>
                     </div>
                 </header>
+
+                {(activeProcess === 'scanning' || activeProcess === 'rescoring') && (
+                    <ProcessStatus process={activeProcess} />
+                )}
 
                 {notification && (
                     <Notification
@@ -427,7 +437,7 @@ export default function DashboardPage() {
                         </div>
 
                         <div className="bg-surface-1 rounded-sm overflow-hidden h-[calc(100vh-380px)] min-h-[300px] max-h-[calc(100vh-8rem)] flex flex-col relative tactile-pop">
-                            {loading ? (
+                            {loading || (scanning && filteredJobs.length === 0) ? (
                                 <div className="overflow-hidden flex-1">
                                     {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)}
                                 </div>
@@ -497,6 +507,7 @@ export default function DashboardPage() {
                                 generating={generating}
                                 onClose={() => setSelected(null)}
                                 onGenerateCoverLetter={handleGenerateCoverLetter}
+                                onGenerateError={handleGenerateError}
                                 onStatusUpdate={(id, status) => {
                                     if (status === 'skipped') {
                                         setSkipJobId(id)
@@ -524,6 +535,7 @@ export default function DashboardPage() {
                             generating={generating}
                             onClose={() => setSelected(null)}
                             onGenerateCoverLetter={handleGenerateCoverLetter}
+                                onGenerateError={handleGenerateError}
                             onStatusUpdate={(id, status) => {
                                 if (status === 'skipped') {
                                     setSkipJobId(id)

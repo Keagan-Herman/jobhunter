@@ -16,9 +16,20 @@ import {
   extractStack,
   getCountryName
 } from '@/lib/profile'
+import { mapWithLimit } from '@/lib/concurrency'
 import { v4 as uuidv4 } from 'uuid';
 
 initDb();
+
+// Vercel kills the function at this limit; the scoring deadline below must stay well under it.
+export const maxDuration = 60
+
+// Groq allows ~8k tokens/min per model and one scoring call costs ~1k, so scoring every
+// result sequentially (the old behaviour) hit 429s and ran past the function limit.
+// Only the best stack matches get scored per scan; the rest are picked up by the next scan.
+const MAX_SCORED_PER_SCAN = 12
+const SCORE_CONCURRENCY = 4
+const SCORE_DEADLINE_MS = 40_000
 
 interface ScoreResult {
   score: number
@@ -71,7 +82,7 @@ Detected Work Style: ${workStyle}
 Detected Stack: ${stack.join(', ')}
 Calculated Stack Overlap: ${stackOverlap}%
 Salary Context: ${jobSalaryMin ? `R${jobSalaryMin.toLocaleString()}` : 'Not specified'}
-Full Description (excerpt): ${description?.slice(0, 2000)}
+Full Description (excerpt): ${description?.slice(0, 1200)}
 
 SCORING CALIBRATION:
 - 95-100: "Dream Job" - Matches all skills, preferences, and seniority perfectly.
@@ -288,32 +299,41 @@ export async function GET() {
     let newJobs = 0
     let scored = 0
 
-    for (const job of resultsToScore) {
+    const candidates = resultsToScore
+      .map(job => ({ job, stack: extractStack(job.description || '') }))
+      .sort((a, b) => calculateStackOverlap(b.stack, userSkills) - calculateStackOverlap(a.stack, userSkills))
+      .slice(0, MAX_SCORED_PER_SCAN)
+
+    const deadline = Date.now() + SCORE_DEADLINE_MS
+    const scoreResults = await mapWithLimit(candidates, SCORE_CONCURRENCY, async ({ job, stack }): Promise<ScoreResult> => {
+      const cached: ScoreResult | null = await scoreCache.get(userId, String(job.id))
+      if (cached) return cached
+
+      // Past the deadline, save as an unscored fallback so Recalibrate can pick it up later
+      if (Date.now() > deadline) {
+        return { score: 50, reason: 'Scoring skipped, run Recalibrate to score this one', stack, score_is_fallback: true }
+      }
+
+      return scoreJob(
+        job.title,
+        job.description || '',
+        stack,
+        profileText,
+        feedbackContext,
+        learnedSignals,
+        userSkills,
+        salaryMin,
+        job.salary_min || null,
+        remoteOnly
+      )
+    })
+
+    for (const [index, { job, stack }] of candidates.entries()) {
       const externalId = String(job.id)
       const company = job.company?.display_name || 'Unknown'
       const description = job.description || ''
 
-      const stack = extractStack(description)
-
-      // ✅ Check cache before hitting AI
-      let scoreResult: ScoreResult | null = await scoreCache.get(userId, externalId)
-
-      if (!scoreResult) {
-        scoreResult = await scoreJob(
-          job.title,
-          description,
-          stack,
-          profileText,
-          feedbackContext,
-          learnedSignals,
-          userSkills,
-          salaryMin,
-          job.salary_min || null,
-          remoteOnly
-        )
-      }
-
-      const { score, reason, score_is_fallback, stack: aiStack, culture_fit, interview_prep } = scoreResult
+      const { score, reason, score_is_fallback, stack: aiStack, culture_fit, interview_prep } = scoreResults[index]
 
       await db.insert(jobs).values({
         id: uuidv4(),
@@ -362,6 +382,7 @@ export async function GET() {
       found: uniqueResults.length,
       saved: newJobs,
       skipped: uniqueResults.length - resultsToScore.length,
+      deferred: resultsToScore.length - candidates.length,
       scored
     })
 

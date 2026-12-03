@@ -40,6 +40,7 @@ export function DetailPanel({
   onClose,
   country = 'za',
   onGenerateCoverLetter,
+  onGenerateError,
   onStatusUpdate,
   onInterviewOutcome,
   onSaveTracking,
@@ -52,6 +53,7 @@ export function DetailPanel({
   onClose: () => void
   country?: string
   onGenerateCoverLetter: (content: string) => void
+  onGenerateError: (message: string) => void
   onStatusUpdate: (id: string, status: Job['status']) => void
   onInterviewOutcome: (outcome: string) => void
   onSaveTracking: (data: {
@@ -112,7 +114,10 @@ export function DetailPanel({
         body: JSON.stringify({ jobId: job.id })
       })
 
-      if (!response.ok) throw new Error('Failed to start streaming')
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { error?: string } | null
+        throw new Error(body?.error || 'Could not generate the cover letter. Please try again.')
+      }
 
       const reader = response.body?.getReader()
       const decoder = new TextDecoder()
@@ -130,6 +135,7 @@ export function DetailPanel({
       }
     } catch (err) {
       console.error('Streaming error:', err)
+      onGenerateError(err instanceof Error ? err.message : 'Cover letter generation failed. Please try again.')
     }
   }
 
