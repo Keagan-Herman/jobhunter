@@ -77,7 +77,7 @@ export default function ProfilePage() {
       try {
         data = await res.json()
       } catch {
-        throw new Error('Upload failed — please try again.')
+        throw new Error('Upload failed, please try again.')
       }
 
       if (data.success && data.profile) {
@@ -209,7 +209,7 @@ export default function ProfilePage() {
                 </div>
                 <div>
                   <label className={labelClasses}>Skills</label>
-                  <div className="text-[10px] text-[#444] mb-2 font-mono italic">COMMA SEPARATED — USED FOR SCORING</div>
+                  <div className="text-[10px] text-[#444] mb-2 font-mono italic">COMMA SEPARATED, USED FOR SCORING</div>
                   <input className={inputClasses} value={skills} onChange={e => setSkills(e.target.value)} placeholder="TypeScript, React, Node.js" />
                 </div>
                 <div>

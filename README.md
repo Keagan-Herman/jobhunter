@@ -1,14 +1,14 @@
 # JobHunter
 
-A local-first, single-user AI job search tool. Finds relevant listings, scores them against your CV, tracks your applications, and drafts cover letters — all stored on your machine.
+A local-first, single-user AI job search tool. Finds relevant listings, scores them against your CV, tracks your applications, and drafts cover letters, all stored on your machine.
 
 ## Features
 
-- **Job scanning** — fetches live listings from Adzuna and JSearch, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
-- **CV parsing** — extracts skills, experience, and projects from a PDF resume via `unpdf` + Groq
-- **Cover letter generation** — context-aware drafts that reference the specific job and your background
-- **Behavioral calibration** — scoring improves as you skip or apply to roles
-- **Application tracking** — status, contacts, interview dates, follow-ups, notes per listing
+- **Job scanning**: fetches live listings from Adzuna and JSearch, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
+- **CV parsing**: extracts skills, experience, and projects from a PDF resume via `unpdf` + Groq
+- **Cover letter generation**: context-aware drafts that reference the specific job and your background
+- **Behavioral calibration**: scoring improves as you skip or apply to roles
+- **Application tracking**: status, contacts, interview dates, follow-ups, notes per listing
 
 ## Stack
 
@@ -16,7 +16,7 @@ A local-first, single-user AI job search tool. Finds relevant listings, scores t
 |---|---|
 | Framework | Next.js 16 (App Router) |
 | Database | SQLite + Drizzle ORM |
-| AI | Groq SDK — LLaMA 3.3 70B |
+| AI | Groq SDK, gpt-oss-120b |
 | Styling | Tailwind CSS 4 |
 | PDF | unpdf |
 | Email | Resend |
@@ -61,4 +61,4 @@ npx jest tests/lib/retry.test.ts  # single test file
 
 ## Privacy
 
-All data — CV, job listings, application history, AI signals — stays in `data/`. The only external calls are the job APIs at scan time and Groq for AI processing.
+All data, CV, job listings, application history, AI signals, stays in `data/`. The only external calls are the job APIs at scan time and Groq for AI processing.

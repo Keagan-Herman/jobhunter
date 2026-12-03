@@ -48,7 +48,7 @@ async function scoreJob(
 
     // Pre-filter obvious mismatches before hitting AI
     if (remoteOnly && workStyle === 'on-site') {
-      return { score: 20, reason: 'On-site only — conflicts with remote preference', stack, score_is_fallback: false }
+      return { score: 20, reason: 'On-site only, conflicts with remote preference', stack, score_is_fallback: false }
     }
     if (salaryMin && jobSalaryMin && jobSalaryMin < salaryMin * 0.8) {
       return { score: 25, reason: 'Salary below minimum preference', stack, score_is_fallback: false }
@@ -111,7 +111,7 @@ OUTPUT FORMAT (Strict JSON, no markdown, no prose):
     console.log('GROQ ERROR:', message.slice(0, 80))
     return {
       score: 50,
-      reason: 'Scoring unavailable — saved for manual review',
+      reason: 'Scoring unavailable, saved for manual review',
       stack: stack,
       score_is_fallback: true
     }
@@ -223,7 +223,7 @@ export async function GET() {
   try {
     const userId = await ensureLocalUser();
 
-    // ✅ Fetch profile once — get both AI text and preferences
+    // ✅ Fetch profile once, get both AI text and preferences
     const { profileText, profileData } = await getUserProfile(userId)
 
     // Rate limiting check

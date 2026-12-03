@@ -68,9 +68,9 @@ export async function POST(request: Request) {
     const patterns = await getSuccessfulPatterns(userId)
 
     const toneGuide = {
-      professional: 'formal, confident and polished — like a senior professional',
-      conversational: 'warm, friendly and natural — like talking to a person not a recruiter',
-      creative: 'bold, distinctive and memorable — break conventions slightly'
+      professional: 'formal, confident and polished, like a senior professional',
+      conversational: 'warm, friendly and natural, like talking to a person not a recruiter',
+      creative: 'bold, distinctive and memorable, break conventions slightly'
     }
 
     const lengthGuide = {
@@ -79,9 +79,9 @@ export async function POST(request: Request) {
     }
 
     const contextGuide = {
-      first_job: 'This is their first job — emphasise potential, education, and eagerness to learn over experience',
-      career_change: 'They are changing careers — emphasise transferable skills and motivation for the change',
-      experienced: 'They are an experienced hire — lead with impact and specific achievements'
+      first_job: 'This is their first job, emphasise potential, education, and eagerness to learn over experience',
+      career_change: 'They are changing careers, emphasise transferable skills and motivation for the change',
+      experienced: 'They are an experienced hire, lead with impact and specific achievements'
     }
 
     const prompt = `

@@ -47,7 +47,7 @@ export async function getUserFeedbackContext(userId: string): Promise<string> {
 
   const applied = feedback
     .filter((f) => f.action === 'applied' && f.job)
-    .map((f) => `- Applied to "${f.job!.title}" at ${f.job!.company}${f.reason ? ` — liked: ${f.reason}` : ''}`)
+    .map((f) => `- Applied to "${f.job!.title}" at ${f.job!.company}${f.reason ? `, liked: ${f.reason}` : ''}`)
     .join('\n')
 
   return `

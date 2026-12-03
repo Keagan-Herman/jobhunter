@@ -44,7 +44,7 @@ async function handleParseCV(request: Request) {
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      return NextResponse.json({ error: 'File too large — max 5MB' }, { status: 400 })
+      return NextResponse.json({ error: 'File too large, max 5MB' }, { status: 400 })
     }
 
     let text: string
@@ -62,7 +62,7 @@ async function handleParseCV(request: Request) {
       const isTimeout = msg.toLowerCase().includes('timed out')
       return NextResponse.json({
         error: isTimeout
-          ? 'PDF took too long to process — try a smaller file'
+          ? 'PDF took too long to process, try a smaller file'
           : `Could not read PDF: ${msg.slice(0, 120)}`
       }, { status: 400 })
     }
@@ -91,7 +91,7 @@ Return exactly this structure:
   "search_terms": ["search term 1", "search term 2", "search term 3", "search term 4"]
 }
 
-For search_terms, generate exactly 4 relevant job search keywords based on their experience and skills. Examples: "accountant", "project manager", "registered nurse", "data analyst", "civil engineer", "marketing manager". Match the person's actual field — do not default to software/tech terms unless they are clearly in tech.
+For search_terms, generate exactly 4 relevant job search keywords based on their experience and skills. Examples: "accountant", "project manager", "registered nurse", "data analyst", "civil engineer", "marketing manager". Match the person's actual field, do not default to software/tech terms unless they are clearly in tech.
 If any field is not found, use an empty string or empty array.
 `
 
@@ -104,8 +104,8 @@ If any field is not found, use an empty string or empty array.
       const isTimeout = msg.toLowerCase().includes('timeout') || msg.toLowerCase().includes('timed out')
       return NextResponse.json({
         error: isTimeout
-          ? 'AI took too long to respond — please try again'
-          : `AI failed to parse CV — ${msg.slice(0, 120)}`
+          ? 'AI took too long to respond, please try again'
+          : `AI failed to parse CV, ${msg.slice(0, 120)}`
       }, { status: 500 })
     }
 
@@ -115,7 +115,7 @@ If any field is not found, use an empty string or empty array.
     try {
       parsed = JSON.parse(clean)
     } catch {
-      return NextResponse.json({ error: 'AI failed to parse CV — please try again' }, { status: 500 })
+      return NextResponse.json({ error: 'AI failed to parse CV, please try again' }, { status: 500 })
     }
 
     const safeProfile = {

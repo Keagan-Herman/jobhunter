@@ -7,7 +7,7 @@ export async function withTimeout<T>(
   const timeout = new Promise<never>((_, reject) => {
     timerId = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs)
   })
-  // Suppress unhandled rejection from the losing promise — without this, a Groq/PDF.js
+  // Suppress unhandled rejection from the losing promise, without this, a Groq/PDF.js
   // call that settles after the timeout fires becomes an unhandled rejection that
   // Next.js dev mode intercepts and converts to an HTML error response.
   promise.catch(() => {})

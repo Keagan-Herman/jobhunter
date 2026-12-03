@@ -61,7 +61,7 @@ export async function GET(request: Request) {
               <p style="color: #555; font-size: 13px; margin-bottom: 24px;">Your daily job digest</p>
 
               <p style="color: #aaa; margin-bottom: 16px;">
-                Hey ${profile.full_name?.split(' ')[0] || 'there'} — we found
+                Hey ${profile.full_name?.split(' ')[0] || 'there'}, we found
                 <strong style="color: #00ff87;">${newJobs.length} new job${newJobs.length > 1 ? 's' : ''}</strong> 
                 matching your profile today.
               </p>

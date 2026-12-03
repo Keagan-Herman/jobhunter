@@ -3,9 +3,11 @@ import Database from 'better-sqlite3';
 import * as schema from './schema';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 
 // Ensure data directory exists
-const dataDir = path.join(process.cwd(), 'data');
+// Vercel's filesystem is read-only except /tmp (ephemeral, resets on cold start)
+const dataDir = process.env.VERCEL ? os.tmpdir() : path.join(process.cwd(), 'data');
 if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir);
 }

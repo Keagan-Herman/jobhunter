@@ -67,7 +67,7 @@ export default function OnboardingPage() {
       try {
         data = await res.json()
       } catch {
-        throw new Error('Upload failed — please try again.')
+        throw new Error('Upload failed, please try again.')
       }
 
       if (data.success && data.profile) {
@@ -85,12 +85,12 @@ export default function OnboardingPage() {
         setImporting(false)
         setStep(2)
       } else {
-        setImportError(data.error || 'Import failed — please try again or enter details manually.')
+        setImportError(data.error || 'Import failed, please try again or enter details manually.')
         clearTimers()
         setImporting(false)
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Network error — please check your connection and try again.'
+      const msg = err instanceof Error ? err.message : 'Network error, please check your connection and try again.'
       setImportError(msg)
       clearTimers()
       setImporting(false)
@@ -123,11 +123,11 @@ export default function OnboardingPage() {
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}))
-        throw new Error((body as { error?: string }).error || 'Failed to save — please try again.')
+        throw new Error((body as { error?: string }).error || 'Failed to save, please try again.')
       }
       router.push('/dashboard?firstTime=true')
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to save — please try again.'
+      const msg = err instanceof Error ? err.message : 'Failed to save, please try again.'
       setSaveError(msg)
       console.error('Save failed', err)
     } finally {
