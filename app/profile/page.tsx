@@ -3,10 +3,36 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 
+const TONE_OPTIONS = [
+  { value: 'professional', label: 'Professional' },
+  { value: 'conversational', label: 'Conversational' },
+  { value: 'creative', label: 'Creative' },
+]
+
+const LENGTH_OPTIONS = [
+  { value: 'short', label: 'Short' },
+  { value: 'detailed', label: 'Detailed' },
+]
+
+const CAREER_OPTIONS = [
+  { value: 'first_job', label: 'First Job' },
+  { value: 'career_change', label: 'Career Change' },
+  { value: 'experienced', label: 'Experienced Professional' },
+]
+
+const inputClasses = "w-full bg-surface-2 border border-line rounded-sm px-4 py-3 text-ink text-[14px] outline-none focus:border-[#c5a059] transition-colors font-sans placeholder:text-ink-muted"
+const labelClasses = "block text-[11px] text-ink-muted tracking-[2px] uppercase font-mono mb-2"
+const hintClasses = "text-[11px] text-ink-muted mb-2 font-sans"
+const cardClasses = "bg-surface-1 border border-line rounded-sm p-6 md:p-8 space-y-6 tactile-pop"
+const optionClasses = (isActive: boolean) =>
+  "px-4 py-3 rounded-sm text-[11px] font-mono font-bold tracking-[1px] uppercase text-left transition-colors border min-h-[44px] " +
+  (isActive ? 'bg-[#c5a059]/10 border-[#c5a059] text-ink' : 'bg-surface-2 border-line text-ink-muted hover:border-line-strong hover:text-ink-secondary')
+
 export default function ProfilePage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [fullName, setFullName] = useState('')
   const [jobTitle, setJobTitle] = useState('')
   const [company, setCompany] = useState('')
@@ -67,7 +93,8 @@ export default function ProfilePage() {
     try {
       const res = await fetch('/api/parse-cv', {
         method: 'POST',
-        body: formData
+        body: formData,
+        signal: AbortSignal.timeout(70_000)
       })
       let data: {
         success?: boolean
@@ -94,7 +121,7 @@ export default function ProfilePage() {
         setImportError(data.error || 'Failed to parse CV')
       }
     } catch {
-      setImportError('Failed to import CV')
+      setImportError('Failed to import CV. Please try again.')
     }
 
     setImporting(false)
@@ -104,6 +131,7 @@ export default function ProfilePage() {
   const handleSave = async () => {
     setSaving(true)
     setSaved(false)
+    setSaveError('')
 
     try {
         const res = await fetch('/api/profile', {
@@ -131,103 +159,109 @@ export default function ProfilePage() {
         setTimeout(() => setSaved(false), 3000)
     } catch (err) {
         console.error('Save failed', err)
+        setSaveError('Could not save your profile. Please try again.')
     } finally {
         setSaving(false)
     }
   }
 
   if (loading) return (
-    <div className="min-h-screen bg-[#080812] flex items-center justify-center">
-      <div className="flex flex-col items-center gap-4">
-        <div className="w-8 h-8 border-2 border-[#00ff87] border-t-transparent rounded-full animate-spin" />
-        <span className="font-mono text-xs text-[#444] tracking-widest uppercase">Loading Profile...</span>
+    <div className="min-h-screen bg-surface-2 flex items-center justify-center">
+      <div role="status" className="flex flex-col items-center gap-4">
+        <div className="w-8 h-8 border-2 border-line border-t-[#c5a059] animate-spin" aria-hidden="true" />
+        <span className="font-mono text-[11px] text-ink-muted tracking-[3px] uppercase">Loading profile</span>
       </div>
     </div>
   )
 
-  const inputClasses = "w-full bg-[#0a0a1a] border border-[#1e1e38] rounded-xl px-4 py-3 text-[#e0e0f0] text-sm outline-none focus:border-[#00ff87] transition-all font-sans"
-  const labelClasses = "block text-[11px] text-[#444] tracking-[2px] uppercase font-mono mb-2 ml-1"
-
   return (
-    <div className="min-h-screen bg-[#080812] text-[#e0e0f0] px-4 py-12 md:px-8">
-      <div className="max-w-3xl mx-auto space-y-12">
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-1">
-            <h1 className="font-syne text-3xl md:text-4xl font-extrabold text-white tracking-tight">
-              Your <span className="text-[#00ff87]">Profile</span>
+    <div className="min-h-screen bg-surface-2 text-ink font-sans selection:bg-[#c5a05920] selection:text-ink">
+      <div className="fixed inset-0 z-0 pointer-events-none grid-overlay opacity-30" />
+      <div className="fixed inset-0 z-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 60% 50% at 100% 0%, rgba(197,160,89,0.06) 0%, transparent 70%), radial-gradient(ellipse 60% 50% at 0% 100%, rgba(43,103,119,0.06) 0%, transparent 70%)' }} />
+
+      <main className="relative z-10 max-w-5xl mx-auto px-6 md:px-8 pt-12 space-y-10">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <div className="space-y-2">
+            <h1 className="font-syne text-4xl font-bold tracking-tight text-ink">
+              Your <span className="text-accent-ink italic">Profile</span>
             </h1>
-            <p className="font-mono text-[11px] text-[#444] tracking-wider uppercase">
-              Used to score jobs and generate cover letters
+            <p className="font-mono text-[11px] text-ink-muted tracking-[2px] uppercase">
+              Used to score jobs and write cover letters
             </p>
           </div>
           <button
             onClick={() => router.push('/dashboard')}
-            className="w-fit flex items-center gap-2 px-6 py-2.5 rounded-xl border border-[#1e1e38] text-[#666] font-mono text-[11px] font-bold tracking-widest uppercase hover:bg-[#1a1a3a] hover:text-white transition-all"
+            className="w-fit px-6 py-3 rounded-sm bg-surface-3 border border-line-strong text-ink-secondary font-mono text-[11px] font-bold tracking-[1px] hover:bg-line transition-colors active:scale-95"
           >
-            Dashboard
+            Back to dashboard
           </button>
         </header>
 
-        <section className="bg-[#0a0a1a] border border-dashed border-[#2a2a4a] rounded-2xl p-8 text-center group hover:border-[#00ff8740] transition-colors shadow-2xl">
-          <h3 className="text-lg font-semibold text-white mb-2">Import your CV</h3>
-          <p className="text-sm text-[#555] mb-6 max-w-xs mx-auto font-sans">
-            Auto-fill your entire profile from your CV. We support PDF format.
+        <section className="bg-surface-1 border border-dashed border-line-strong rounded-sm p-8 text-center">
+          <h2 className="font-syne text-lg font-bold text-ink mb-2 tracking-tight uppercase">Import your CV</h2>
+          <p className="text-[13px] text-ink-muted mb-6 max-w-sm mx-auto">
+            Fill in your whole profile from a PDF CV. You can edit everything afterwards.
           </p>
-          <label className={"inline-flex items-center gap-2 px-8 py-3 rounded-xl border border-[#00ff87] text-[#00ff87] font-mono text-[11px] font-bold tracking-widest uppercase cursor-pointer transition-all hover:bg-[#00ff8710] " + (importing ? 'opacity-60 cursor-not-allowed' : '')}>
+          <label className={"inline-flex items-center gap-3 bg-ink text-ink-inverse px-8 py-4 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-colors " + (importing ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#c5a059]')}>
             {importing ? (
-              <><div className="w-3 h-3 border-2 border-[#00ff87] border-t-transparent rounded-full animate-spin" /> Processing...</>
+              <><span className="w-3 h-3 border-2 border-ink-inverse/40 border-t-ink-inverse animate-spin" aria-hidden="true" /> Reading your CV</>
             ) : 'Upload PDF'}
-            <input type="file" accept=".pdf" onChange={handleImportCV} disabled={importing} className="hidden" />
+            <input type="file" accept=".pdf" onChange={handleImportCV} disabled={importing} className="sr-only" />
           </label>
-          {importError && (
-            <div className="mt-4 text-[#ff6b6b] text-[11px] font-mono font-bold uppercase tracking-wider bg-[#ff6b6b10] py-2 px-4 rounded-lg inline-block">
-              {importError}
-            </div>
-          )}
+          <div role="status" aria-live="polite">
+            {importing && <p className="mt-4 text-[12px] text-ink-muted">This usually takes a few seconds.</p>}
+            {importError && (
+              <div role="alert" className="mt-5 text-danger text-[13px] font-mono bg-danger/10 py-3 px-4 border border-danger/30 inline-block text-left leading-[1.5]">
+                {importError}
+              </div>
+            )}
+          </div>
         </section>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
-          <div className="md:col-span-7 space-y-8">
-            <div className="bg-[#0d0d20] border border-[#1e1e38] rounded-2xl p-6 md:p-8 space-y-6 shadow-2xl">
-              <h2 className="font-syne text-xl font-bold text-white mb-2">Core Profile</h2>
-              <div className="space-y-4">
+          <div className="md:col-span-7">
+            <div className={cardClasses}>
+              <h2 className="font-syne text-xl font-bold text-ink tracking-tight">Core Profile</h2>
+              <div className="space-y-5">
                 <div>
-                  <label className={labelClasses}>Full Name</label>
-                  <input className={inputClasses} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Keagan Herman" />
+                  <label htmlFor="full-name" className={labelClasses}>Full Name</label>
+                  <input id="full-name" className={inputClasses} value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Jane Doe" />
                 </div>
                 <div>
-                  <label className={labelClasses}>Current Job Title</label>
-                  <input className={inputClasses} value={jobTitle} onChange={e => setJobTitle(e.target.value)} placeholder="Software Engineer" />
+                  <label htmlFor="job-title" className={labelClasses}>Current Job Title</label>
+                  <input id="job-title" className={inputClasses} value={jobTitle} onChange={e => setJobTitle(e.target.value)} placeholder="Software Engineer" />
                 </div>
                 <div>
-                  <label className={labelClasses}>Company</label>
-                  <input className={inputClasses} value={company} onChange={e => setCompany(e.target.value)} placeholder="Acme Inc" />
+                  <label htmlFor="company" className={labelClasses}>Company</label>
+                  <input id="company" className={inputClasses} value={company} onChange={e => setCompany(e.target.value)} placeholder="Acme Inc" />
                 </div>
                 <div>
-                  <label className={labelClasses}>Education</label>
-                  <input className={inputClasses} value={education} onChange={e => setEducation(e.target.value)} placeholder="University of Life" />
+                  <label htmlFor="education" className={labelClasses}>Education</label>
+                  <input id="education" className={inputClasses} value={education} onChange={e => setEducation(e.target.value)} placeholder="BSc Computer Science" />
                 </div>
                 <div>
-                  <label className={labelClasses}>Skills</label>
-                  <div className="text-[10px] text-[#444] mb-2 font-mono italic">COMMA SEPARATED, USED FOR SCORING</div>
-                  <input className={inputClasses} value={skills} onChange={e => setSkills(e.target.value)} placeholder="TypeScript, React, Node.js" />
+                  <label htmlFor="skills" className={labelClasses}>Skills</label>
+                  <div className={hintClasses}>Comma separated. Used to score jobs.</div>
+                  <input id="skills" className={inputClasses} value={skills} onChange={e => setSkills(e.target.value)} placeholder="TypeScript, React, Node.js" />
                 </div>
                 <div>
-                  <label className={labelClasses}>Experience Summary</label>
+                  <label htmlFor="experience" className={labelClasses}>Experience Summary</label>
                   <textarea
+                    id="experience"
                     className={inputClasses + " resize-none leading-relaxed h-32"}
                     value={experience}
                     onChange={e => setExperience(e.target.value)}
-                    placeholder="Briefly describe your career journey..."
+                    placeholder="Briefly describe your career so far"
                   />
                 </div>
                 <div>
-                  <label className={labelClasses}>Notable Projects</label>
+                  <label htmlFor="projects" className={labelClasses}>Notable Projects</label>
                   <textarea
+                    id="projects"
                     className={inputClasses + " resize-none leading-relaxed h-24"}
                     value={projects}
                     onChange={e => setProjects(e.target.value)}
-                    placeholder="Projects that showcase your best work..."
+                    placeholder="Projects that show your best work"
                   />
                 </div>
               </div>
@@ -235,13 +269,14 @@ export default function ProfilePage() {
           </div>
 
           <div className="md:col-span-5 space-y-8">
-            <div className="bg-[#0d0d20] border border-[#1e1e38] rounded-2xl p-6 md:p-8 space-y-6 shadow-2xl">
-              <h2 className="font-syne text-xl font-bold text-white">Job Search</h2>
+            <div className={cardClasses}>
+              <h2 className="font-syne text-xl font-bold text-ink tracking-tight">Job Search</h2>
               <div className="space-y-6">
                 <div>
-                  <label className={labelClasses}>Search Keywords</label>
-                  <div className="text-[10px] text-[#444] mb-2 font-mono italic uppercase">COMMA SEPARATED</div>
+                  <label htmlFor="search-terms" className={labelClasses}>Search Keywords</label>
+                  <div className={hintClasses}>Comma separated. Each one is searched on every scan.</div>
                   <input
+                    id="search-terms"
                     className={inputClasses}
                     value={searchTerms}
                     onChange={e => setSearchTerms(e.target.value)}
@@ -249,74 +284,55 @@ export default function ProfilePage() {
                   />
                 </div>
 
-                <div className="pt-2">
-                  <label className="flex items-center justify-between cursor-pointer group">
-                    <div className="space-y-0.5">
-                      <div className="text-sm font-semibold text-white group-hover:text-[#00ff87] transition-colors">Email Updates</div>
-                      <div className="text-[11px] text-[#444] font-mono uppercase tracking-wider">Daily matching jobs</div>
-                    </div>
-                    <div
-                      onClick={() => setEmailNotifications(!emailNotifications)}
-                      className={"w-11 h-6 rounded-full relative transition-colors duration-300 ease-in-out " + (emailNotifications ? 'bg-[#00ff87]' : 'bg-[#1e1e38]')}>
-                      <div className={"w-4.5 h-4.5 rounded-full bg-white absolute top-0.75 transition-all duration-300 ease-in-out " + (emailNotifications ? 'left-[23px]' : 'left-0.75')} />
-                    </div>
-                  </label>
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <div id="email-updates-label" className="text-[14px] font-semibold text-ink">Email Updates</div>
+                    <div className="text-[12px] text-ink-muted">Daily matching jobs</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={emailNotifications}
+                    aria-labelledby="email-updates-label"
+                    onClick={() => setEmailNotifications(!emailNotifications)}
+                    className={"w-12 h-7 rounded-sm relative shrink-0 border transition-colors duration-200 " + (emailNotifications ? 'bg-[#c5a059] border-[#c5a059]' : 'bg-surface-3 border-line-strong')}
+                  >
+                    <span className={"absolute top-0.5 w-5 h-5 rounded-sm bg-surface-1 shadow-sm transition-all duration-200 " + (emailNotifications ? 'left-[23px]' : 'left-0.5')} />
+                  </button>
                 </div>
               </div>
             </div>
 
-            <div className="bg-[#0d0d20] border border-[#1e1e38] rounded-2xl p-6 md:p-8 space-y-6 shadow-2xl">
-              <h2 className="font-syne text-xl font-bold text-white">Cover Letter Style</h2>
-              <div className="space-y-3">
-                <label className={labelClasses}>Tone</label>
+            <div className={cardClasses}>
+              <h2 className="font-syne text-xl font-bold text-ink tracking-tight">Cover Letter Style</h2>
+
+              <div role="group" aria-labelledby="tone-label">
+                <div id="tone-label" className={labelClasses}>Tone</div>
                 <div className="grid grid-cols-1 gap-2">
-                  {[
-                    { value: 'professional', label: 'Professional' },
-                    { value: 'conversational', label: 'Conversational' },
-                    { value: 'creative', label: 'Creative' },
-                  ].map(opt => (
-                    <button
-                      key={opt.value}
-                      onClick={() => setCoverLetterTone(opt.value)}
-                      className={"px-4 py-2.5 rounded-xl text-xs font-mono font-bold tracking-tight text-left transition-all border " + (coverLetterTone === opt.value ? 'bg-[#00ff8710] border-[#00ff87] text-[#00ff87]' : 'bg-[#0a0a1a] border-[#1e1e38] text-[#444] hover:border-[#333]')}
-                    >
+                  {TONE_OPTIONS.map(opt => (
+                    <button key={opt.value} type="button" aria-pressed={coverLetterTone === opt.value} onClick={() => setCoverLetterTone(opt.value)} className={optionClasses(coverLetterTone === opt.value)}>
                       {opt.label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <label className={labelClasses}>Length</label>
+              <div role="group" aria-labelledby="length-label">
+                <div id="length-label" className={labelClasses}>Length</div>
                 <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { value: 'short', label: 'Short' },
-                    { value: 'detailed', label: 'Detailed' },
-                  ].map(opt => (
-                    <button
-                      key={opt.value}
-                      onClick={() => setCoverLetterLength(opt.value)}
-                      className={"px-3 py-2.5 rounded-xl text-[10px] font-mono font-bold tracking-widest uppercase transition-all border text-center " + (coverLetterLength === opt.value ? 'bg-[#00ff8710] border-[#00ff87] text-[#00ff87]' : 'bg-[#0a0a1a] border-[#1e1e38] text-[#444] hover:border-[#333]')}
-                    >
+                  {LENGTH_OPTIONS.map(opt => (
+                    <button key={opt.value} type="button" aria-pressed={coverLetterLength === opt.value} onClick={() => setCoverLetterLength(opt.value)} className={optionClasses(coverLetterLength === opt.value)}>
                       {opt.label}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <label className={labelClasses}>Career Stage</label>
+              <div role="group" aria-labelledby="career-label">
+                <div id="career-label" className={labelClasses}>Career Stage</div>
                 <div className="grid grid-cols-1 gap-2">
-                  {[
-                    { value: 'first_job', label: 'First Job' },
-                    { value: 'career_change', label: 'Career Change' },
-                    { value: 'experienced', label: 'Experienced Professional' },
-                  ].map(opt => (
-                    <button
-                      key={opt.value}
-                      onClick={() => setCareerContext(opt.value)}
-                      className={"px-4 py-2.5 rounded-xl text-xs font-mono font-bold tracking-tight text-left transition-all border " + (careerContext === opt.value ? 'bg-[#00ff8710] border-[#00ff87] text-[#00ff87]' : 'bg-[#0a0a1a] border-[#1e1e38] text-[#444] hover:border-[#333]')}
-                    >
+                  {CAREER_OPTIONS.map(opt => (
+                    <button key={opt.value} type="button" aria-pressed={careerContext === opt.value} onClick={() => setCareerContext(opt.value)} className={optionClasses(careerContext === opt.value)}>
                       {opt.label}
                     </button>
                   ))}
@@ -325,19 +341,21 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+      </main>
 
-        <footer className="sticky bottom-8 z-50 py-6 border-t border-[#1a1a32] bg-[#080812]/80 backdrop-blur-xl rounded-2xl shadow-[0_-10px_40px_-20px_#00ff8740] flex flex-col md:flex-row items-center justify-between gap-6 px-8">
-          <div className="text-[11px] font-mono text-[#333] tracking-[2px] uppercase text-center md:text-left">
-            Your data is private & secure
+      <footer className="sticky bottom-0 z-40 mt-10 bg-surface-1 border-t border-line">
+        <div className="max-w-5xl mx-auto px-6 md:px-8 py-4 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div role="status" aria-live="polite" className={"text-[12px] font-sans text-center md:text-left " + (saveError ? 'text-danger' : 'text-ink-muted')}>
+            {saveError || 'Your changes apply to the next scan and cover letter.'}
           </div>
           <button
             onClick={handleSave}
             disabled={saving}
-            className={"w-full md:w-fit min-w-[240px] py-4 rounded-xl font-mono text-xs font-bold tracking-[3px] uppercase transition-all duration-500 shadow-2xl " + (saved ? 'bg-[#00ff8720] border border-[#00ff8740] text-[#00ff87]' : 'bg-[#00ff87] text-[#0a0a1a] hover:brightness-110 active:translate-y-px')}>
-            {saving ? 'Processing...' : saved ? 'Profile Updated' : 'Save All Changes'}
+            className={"w-full md:w-fit min-w-[220px] px-8 py-3.5 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-colors disabled:opacity-60 " + (saved ? 'bg-surface-3 border border-line-strong text-ink' : 'bg-ink text-ink-inverse hover:bg-[#c5a059] active:scale-95')}>
+            {saving ? 'Saving...' : saved ? 'Profile saved' : 'Save changes'}
           </button>
-        </footer>
-      </div>
+        </div>
+      </footer>
     </div>
   )
 }

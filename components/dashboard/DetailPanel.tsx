@@ -217,16 +217,16 @@ export function DetailPanel({
   const panelContent = (
     <>
       {/* Header */}
-      <div className="p-8 pb-6 shrink-0 relative overflow-hidden bg-surface-1">
+      <div className={`${mode === 'sidebar' ? 'px-6 pt-5 pb-4' : 'p-8 pb-6'} shrink-0 relative overflow-hidden bg-surface-1`}>
         <div className="absolute top-0 left-0 w-full h-1 bg-klimt-gold opacity-30" />
 
-        <div className="flex justify-between items-start mb-6 relative z-10">
+        <div className={`flex justify-between items-start relative z-10 ${mode === 'sidebar' ? 'mb-3' : 'mb-6'}`}>
           <div className="flex-1 pr-8">
             <div className="flex items-center gap-3 mb-3">
               <div className="px-3 py-1 bg-ink text-ink-inverse text-[9px] font-mono font-bold uppercase tracking-[3px]">Listing Verified</div>
               {job.source && <div className="text-[9px] font-mono font-bold text-ink-muted uppercase tracking-[3px]">Source: {job.source}</div>}
             </div>
-            <h3 id="detail-panel-title" className="font-syne font-bold text-[26px] lg:text-[32px] text-ink mb-3 leading-[1.05] tracking-tight">{job.title}</h3>
+            <h3 id="detail-panel-title" className={`font-syne font-boldtext-[26px] ${mode === 'sidebar' ? 'lg:text-[24px]' : 'lg:text-[32px]'} text-ink mb-2 leading-[1.05] tracking-tight`}>{job.title}</h3>
             <div className="text-[14px] font-sans font-medium text-ink-secondary flex flex-wrap items-center gap-3">
                 <span className="hover:text-accent-ink transition-colors cursor-default">{job.company}</span>
                 <div className="w-1.5 h-1.5 bg-[#c5a059] rotate-45" />
