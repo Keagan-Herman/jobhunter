@@ -47,7 +47,7 @@ export function SkipModal({
 
   return (
     <div
-      className="fixed inset-0 bg-[#1a1a1a]/60 flex items-center justify-center z-40 p-6 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-black/60 flex items-center justify-center z-40 p-6 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
@@ -55,11 +55,11 @@ export function SkipModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="skip-modal-title"
-        className="bg-white rounded-sm p-7 w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200"
+        className="bg-surface-1 rounded-sm p-7 w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200"
         onClick={e => e.stopPropagation()}
       >
-        <h3 id="skip-modal-title" className="font-sans text-xl font-bold text-[#1a1a1a] mb-1.5">Why are you skipping?</h3>
-        <p className="text-xs text-[#666] font-mono mb-6">This helps the AI score future jobs better</p>
+        <h3 id="skip-modal-title" className="font-sans text-xl font-bold text-ink mb-1.5">Why are you skipping?</h3>
+        <p className="text-xs text-ink-muted font-mono mb-6">This helps the AI score future jobs better</p>
 
         <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Common reasons">
           {commonReasons.map(r => (
@@ -70,8 +70,8 @@ export function SkipModal({
               aria-pressed={reason === r}
               className={`px-4 py-2.5 min-h-[44px] rounded-sm text-[11px] font-mono font-bold transition-all
                 ${reason === r
-                  ? 'bg-[#2b6777]/5 border border-[#2b6777] text-[#2b6777]'
-                  : 'bg-white border border-[#e2e2d9] text-[#4a4a4a] hover:border-[#c5a059] hover:text-[#1a1a1a]'
+                  ? 'bg-[#2b6777]/5 border border-[#2b6777] text-info'
+                  : 'bg-surface-1 border border-line text-ink-secondary hover:border-[#c5a059] hover:text-ink'
                 }`}
             >
               {r}
@@ -85,21 +85,21 @@ export function SkipModal({
           value={reason}
           onChange={e => setReason(e.target.value)}
           placeholder="Or type your own reason..."
-          className="w-full bg-white border border-[#e2e2d9] p-3 text-[#1a1a1a] text-sm outline-none mb-6 focus:border-[#c5a059] transition-colors placeholder:text-[#666]"
+          className="w-full bg-surface-1 border border-line p-3 text-ink text-sm outline-none mb-6 focus:border-[#c5a059] transition-colors placeholder:text-ink-muted"
         />
 
         <div className="flex gap-2.5">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 min-h-[44px] bg-transparent border border-[#e2e2d9] text-[#4a4a4a] rounded-sm font-mono text-[11px] hover:bg-[#f0f0eb] hover:text-[#1a1a1a] transition-all"
+            className="flex-1 min-h-[44px] bg-transparent border border-line text-ink-secondary rounded-sm font-mono text-[11px] hover:bg-surface-3 hover:text-ink transition-all"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={() => onSkip(reason)}
-            className="flex-[2] min-h-[44px] bg-[#bc243c]/5 border border-[#bc243c]/30 text-[#bc243c] rounded-sm font-mono text-[11px] font-bold tracking-widest uppercase hover:bg-[#bc243c]/10 transition-all"
+            className="flex-[2] min-h-[44px] bg-[#bc243c]/5 border border-[#bc243c]/30 text-danger rounded-sm font-mono text-[11px] font-bold tracking-widest uppercase hover:bg-[#bc243c]/10 transition-all"
           >
             Skip Job
           </button>

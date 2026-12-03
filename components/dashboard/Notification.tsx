@@ -25,19 +25,19 @@ export function Notification({ message, type, onClose, duration = 5000 }: Notifi
     success: {
       bg: 'bg-[#2b6777]/5',
       border: 'border-[#2b6777]/20',
-      text: 'text-[#2b6777]',
+      text: 'text-info',
       accent: 'bg-[#2b6777]'
     },
     error: {
       bg: 'bg-[#bc243c]/5',
       border: 'border-[#bc243c]/20',
-      text: 'text-[#bc243c]',
+      text: 'text-danger',
       accent: 'bg-[#bc243c]'
     },
     info: {
       bg: 'bg-[#c5a059]/5',
       border: 'border-[#c5a059]/20',
-      text: 'text-[#8a6e30]',
+      text: 'text-accent-ink',
       accent: 'bg-[#c5a059]'
     }
   }
