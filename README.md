@@ -2,10 +2,12 @@
 
 A local-first, single-user AI job search tool. Finds relevant listings, scores them against your CV, tracks your applications, and drafts cover letters, all stored on your machine.
 
+Live demo: https://jobhunter-amber.vercel.app (each visitor gets a private profile, see [Hosted demo](#hosted-demo)).
+
 ## Features
 
 - **Job scanning**: fetches live listings from Adzuna and JSearch, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
-- **CV parsing**: extracts skills, experience, and projects from a PDF resume via `unpdf` + Groq
+- **CV parsing**: extracts skills, experience, and projects from a PDF resume via `unpdf` + Groq, with a sample CV to try it without uploading your own
 - **Cover letter generation**: context-aware drafts that reference the specific job and your background
 - **Behavioral calibration**: scoring improves as you skip or apply to roles
 - **Application tracking**: status, contacts, interview dates, follow-ups, notes per listing
@@ -15,8 +17,8 @@ A local-first, single-user AI job search tool. Finds relevant listings, scores t
 | Layer | Technology |
 |---|---|
 | Framework | Next.js 16 (App Router) |
-| Database | SQLite + Drizzle ORM |
-| AI | Groq SDK, gpt-oss-120b |
+| Database | SQLite (libSQL) + Drizzle ORM, Turso when hosted |
+| AI | Groq SDK, gpt-oss-20b (scoring, CV parsing) and gpt-oss-120b (cover letters) |
 | Styling | Tailwind CSS 4 |
 | PDF | unpdf |
 | Email | Resend |
@@ -43,11 +45,21 @@ NEXT_PUBLIC_SITE_URL=http://localhost:3000
 CRON_SECRET=
 ```
 
+To use a hosted database instead of the local file, also set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
+
 ```bash
 npm run dev
 ```
 
 The SQLite database is created automatically at `data/jobhunter.sqlite` on first run.
+
+## Hosted demo
+
+The Vercel deployment is a portfolio demo, not a multi-user product.
+
+- Each visitor gets a private profile through an httpOnly cookie, so nobody sees anyone else's jobs. There is no login, and data may be reset.
+- Vercel instances have a private, read-only filesystem, so the demo stores data in Turso (hosted SQLite) via `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without them it falls back to a per-instance temp file that loses data between requests.
+- All visitors share one Groq key. A scan scores at most 12 jobs (best stack match first), and the rest are scored on the next scan. Heavy use can hit Groq rate limits, and Recalibrate rescores anything left unscored.
 
 ## Development
 
@@ -61,4 +73,4 @@ npx jest tests/lib/retry.test.ts  # single test file
 
 ## Privacy
 
-All data, CV, job listings, application history, AI signals, stays in `data/`. The only external calls are the job APIs at scan time and Groq for AI processing.
+Run locally, all data (CV, job listings, application history, AI signals) stays in `data/`. The only external calls are the job APIs at scan time and Groq for AI processing. The hosted demo stores visitor data in Turso instead.
