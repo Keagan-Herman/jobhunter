@@ -1,4 +1,4 @@
-import { db, initDb } from '@/lib/db';
+import { db } from '@/lib/db';
 import { jobs, profiles, scanLogs } from '@/lib/db/schema';
 import { eq, and, inArray } from 'drizzle-orm';
 import { generateContent } from '@/lib/groq'
@@ -18,8 +18,6 @@ import {
 } from '@/lib/profile'
 import { mapWithLimit } from '@/lib/concurrency'
 import { v4 as uuidv4 } from 'uuid';
-
-initDb();
 
 // Vercel kills the function at this limit; the scoring deadline below must stay well under it.
 export const maxDuration = 60

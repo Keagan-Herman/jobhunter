@@ -31,7 +31,7 @@ async function resolveUserId(): Promise<string> {
 
 export async function ensureLocalUser() {
   // Ensure tables exist before querying
-  initDb();
+  await initDb();
 
   const userId = await resolveUserId();
 

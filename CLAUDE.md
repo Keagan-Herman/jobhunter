@@ -26,7 +26,7 @@ npx jest tests/lib/retry.test.ts
 
 ### Database
 
-- SQLite via `better-sqlite3` + Drizzle ORM. The DB file lives at `data/jobhunter.sqlite`.
+- SQLite via `@libsql/client` + Drizzle ORM. Locally the DB file lives at `data/jobhunter.sqlite`. On the hosted demo set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` so every Vercel instance shares one database (the per-instance `/tmp` fallback loses data between requests).
 - Schema defined in `lib/db/schema.ts`. The database is auto-initialized via `initDb()` in `lib/db/index.ts` using raw `CREATE TABLE IF NOT EXISTS` SQL, schema changes require manual `ALTER TABLE` or deleting the `.sqlite` file.
 - Single user hardcoded as `local-user` (`lib/db/user.ts`).
 - **Naming**: DB columns and API payloads use `snake_case`; React state and TypeScript variables use `camelCase`.

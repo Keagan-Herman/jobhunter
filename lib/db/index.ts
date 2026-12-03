@@ -1,23 +1,30 @@
-import { drizzle } from 'drizzle-orm/better-sqlite3';
-import Database from 'better-sqlite3';
+import { createClient } from '@libsql/client';
+import { drizzle } from 'drizzle-orm/libsql';
 import * as schema from './schema';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
+import { pathToFileURL } from 'url';
 
-// Ensure data directory exists
-// Vercel's filesystem is read-only except /tmp (ephemeral, resets on cold start)
-const dataDir = process.env.VERCEL ? os.tmpdir() : path.join(process.cwd(), 'data');
-if (!fs.existsSync(dataDir)) {
-  fs.mkdirSync(dataDir);
+// Hosted demo: TURSO_DATABASE_URL points every Vercel instance at one shared database. Without it each
+// instance only has its own private /tmp (the only writable path there), so data written by one request
+// is invisible to the next. Local use keeps the file at data/jobhunter.sqlite.
+function resolveDatabaseUrl(): string {
+  if (process.env.TURSO_DATABASE_URL) return process.env.TURSO_DATABASE_URL;
+
+  const dataDir = process.env.VERCEL ? os.tmpdir() : path.join(process.cwd(), 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
+  return pathToFileURL(path.join(dataDir, 'jobhunter.sqlite')).href;
 }
 
-const sqlite = new Database(path.join(dataDir, 'jobhunter.sqlite'));
-export const db = drizzle(sqlite, { schema });
+const client = createClient({
+  url: resolveDatabaseUrl(),
+  authToken: process.env.TURSO_AUTH_TOKEN,
+});
+export const db = drizzle(client, { schema });
 
 // Auto-initialize tables (simplified for personal use)
-export function initDb() {
-  sqlite.exec(`
+const SCHEMA_STATEMENTS = `
     CREATE TABLE IF NOT EXISTS profiles (
       id TEXT PRIMARY KEY,
       email TEXT,
@@ -133,5 +140,18 @@ export function initDb() {
       feedback TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
-  `);
+  `
+  .split(';')
+  .map(statement => statement.trim())
+  .filter(Boolean);
+
+// Runs once per server instance. A failed attempt is not cached so the next request retries.
+let ready: Promise<unknown> | undefined;
+
+export async function initDb(): Promise<void> {
+  ready ??= client.batch(SCHEMA_STATEMENTS, 'write').catch(err => {
+    ready = undefined;
+    throw err;
+  });
+  await ready;
 }
