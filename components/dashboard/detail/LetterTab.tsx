@@ -1,4 +1,5 @@
 import { Job } from '@/types'
+import { ProcessStatus } from '@/components/dashboard/ProcessStatus'
 
 export function LetterTab({
   job,
@@ -41,16 +42,8 @@ export function LetterTab({
       )}
 
       {generating && (
-        <div className="flex flex-col items-center justify-center py-32 text-center space-y-10 animate-in fade-in duration-700">
-          <div className="relative">
-            <div className="w-24 h-24 border-[3px] border-line border-t-[#c5a059] animate-spin duration-[1s]" />
-          </div>
-          <div className="space-y-4">
-            <h4 className="font-syne font-bold text-2xl text-ink tracking-tight uppercase">
-              Drafting Analysis
-            </h4>
-            <p className="text-[10px] text-ink-muted font-mono uppercase tracking-[4px] font-bold">Matching skills and aligning objectives</p>
-          </div>
+        <div className="py-16 px-4">
+          <ProcessStatus process="generating" />
         </div>
       )}
 

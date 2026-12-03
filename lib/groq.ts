@@ -3,7 +3,10 @@ import { withRetry } from './retry'
 import { withTimeout } from './timeout'
 
 // llama-3.3-70b-versatile was retired by Groq; gpt-oss is a reasoning model, so keep effort low to leave token budget for the answer
+// Groq rate limits tokens per minute PER MODEL: structured work (scoring, CV parsing) uses the faster 20b model
+// so it does not eat the 120b quota that streamed cover letters need.
 const MODEL = 'openai/gpt-oss-120b'
+const FAST_MODEL = 'openai/gpt-oss-20b'
 
 const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY || 'dummy-key-for-build'
@@ -14,13 +17,13 @@ export async function generateContent(prompt: string): Promise<string> {
     async () => {
       const response = await withTimeout(
         groq.chat.completions.create({
-          model: MODEL,
+          model: FAST_MODEL,
           messages: [{ role: 'user', content: prompt }],
           temperature: 0.3,
           max_tokens: 1500,
           reasoning_effort: 'low'
         }),
-        15000,
+        10000,
         'Groq API call'
       )
       return response.choices[0]?.message?.content || ''

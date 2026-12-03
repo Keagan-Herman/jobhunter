@@ -7,12 +7,14 @@ function JobCardComponent({
   job,
   isSelected,
   isFocused = false,
+  compact = false,
   onClick,
   index
 }: {
   job: Job,
   isSelected: boolean,
   isFocused?: boolean,
+  compact?: boolean,
   onClick: () => void,
   index: number
 }) {
@@ -24,7 +26,7 @@ function JobCardComponent({
   return (
     <button
       type="button"
-      className={`w-full text-left p-10 border-b border-subtle transition-colors duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface-1 group relative overflow-hidden
+      className={`w-full text-left ${compact ? 'p-5 pt-8' : 'p-10'} border-b border-subtle transition-colors duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface-1 group relative overflow-hidden
         ${isSelected ? 'bg-highlight ring-1 ring-inset ring-[#c5a059]/40' : isFocused ? 'bg-highlight-focus ring-2 ring-inset ring-[#c5a059]/50' : 'bg-surface-2'}
         animate-in fade-in slide-in-from-bottom-4 fill-mode-forwards hover:z-10
         focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#c5a059]/60`}
@@ -41,9 +43,9 @@ function JobCardComponent({
         </div>
       )}
 
-      <div className="flex justify-between items-start mb-8 relative z-10">
-        <div className="flex-1 mr-8">
-          <div className="font-syne font-bold text-[22px] text-ink mb-3 group-hover:text-accent-ink transition-colors duration-700 leading-[1.1] tracking-tight line-clamp-2">
+      <div className={`flex justify-between items-start relative z-10 ${compact ? 'mb-3' : 'mb-8'}`}>
+        <div className={`flex-1 ${compact ? 'mr-4' : 'mr-8'}`}>
+          <div className={`font-syne font-bold ${compact ? 'text-[17px] mb-2' : 'text-[22px] mb-3'} text-ink group-hover:text-accent-ink transition-colors duration-700 leading-[1.1] tracking-tight line-clamp-2`}>
             {job.title}
           </div>
           <div className="text-[13px] font-sans flex flex-wrap items-center gap-3 font-medium">
@@ -53,22 +55,22 @@ function JobCardComponent({
           </div>
         </div>
         <div className="shrink-0 flex flex-col items-center gap-2 transition-all duration-700 group-hover:scale-110 group-hover:rotate-3" aria-hidden="true">
-          <RadialScore score={job.score || 0} size={64} />
+          <RadialScore score={job.score || 0} size={compact ? 48 : 64} />
           <span className={`text-[9px] font-mono font-bold tracking-[2px] ${matchColor}`}>
             {matchStrength}
           </span>
         </div>
       </div>
 
-      <div className="flex gap-2.5 flex-wrap mb-8 relative z-10" aria-label={`Tech stack: ${(job.stack || []).slice(0, 5).join(', ')}`}>
-        {(job.stack || []).slice(0, 5).map(s => (
-          <span key={s} className="text-[10px] px-4 py-2 bg-surface-1 text-ink-secondary font-mono font-medium border border-subtle transition-colors duration-500 group-hover:border-[#c5a059] group-hover:bg-surface-2 cursor-default">
+      <div className={`flex flex-wrap relative z-10 ${compact ? 'gap-1.5 mb-3' : 'gap-2.5 mb-8'}`} aria-label={`Tech stack: ${(job.stack || []).slice(0, 5).join(', ')}`}>
+        {(job.stack || []).slice(0, compact ? 4 : 5).map(s => (
+          <span key={s} className={`text-[10px] ${compact ? 'px-2.5 py-1' : 'px-4 py-2'} bg-surface-1 text-ink-secondary font-mono font-medium border border-subtle transition-colors duration-500 group-hover:border-[#c5a059] group-hover:bg-surface-2 cursor-default`}>
             {s}
           </span>
         ))}
       </div>
 
-      <div className="flex justify-between items-center mt-auto pt-6 border-t border-line/50 relative z-10">
+      <div className={`flex justify-between items-center mt-auto ${compact ? 'pt-3' : 'pt-6'} border-t border-line/50 relative z-10`}>
         <div className="flex gap-4 items-center">
           {job.seniority && (
             <span className="text-xs text-ink-muted font-sans font-medium">

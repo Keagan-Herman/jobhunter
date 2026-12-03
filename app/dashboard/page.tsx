@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { StatsGrid } from '@/components/dashboard/StatsGrid'
 import { JobCard } from '@/components/dashboard/JobCard'
 import { SkeletonRow } from '@/components/dashboard/Skeleton'
+import { ProcessStatus } from '@/components/dashboard/ProcessStatus'
 import { List } from 'react-window'
 import { DetailPanel } from '@/components/dashboard/DetailPanel'
 import { SkipModal } from '@/components/dashboard/SkipModal'
@@ -12,6 +13,13 @@ import { Notification, NotificationType } from '@/components/dashboard/Notificat
 
 import { Job, Profile } from '@/types'
 import { AllJobsResponse, ScanResponse, RescoreResponse, ProfileResponse } from '@/types/api'
+
+function toRequestErrorMessage(err: unknown, action: string): string {
+    if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        return `${action} took too long. Please try again in a moment.`
+    }
+    return err instanceof Error ? err.message : `${action} failed`
+}
 
 export default function DashboardPage() {
     const [jobs, setJobs] = useState<Job[]>([])
@@ -35,8 +43,8 @@ export default function DashboardPage() {
     const [showSkipModal, setShowSkipModal] = useState(false)
     const [skipJobId, setSkipJobId] = useState<string | null>(null)
 
-    const [listHeight, setListHeight] = useState(600)
-    const [rowHeight, setRowHeight] = useState(240)
+    const [viewport, setViewport] = useState({ width: 1280, height: 720 })
+    const detailRef = useRef<HTMLDivElement>(null)
 
     const [focusedJobIndex, setFocusedJobIndex] = useState(-1)
     const focusedJobIndexRef = useRef(-1)
@@ -73,11 +81,7 @@ export default function DashboardPage() {
             if (window.location.search.includes('firstTime=true')) {
                 setFirstTime(true)
             }
-            const handleResize = () => {
-                const offset = window.innerWidth >= 1024 ? 420 : 500
-                setListHeight(Math.max(300, window.innerHeight - offset))
-                setRowHeight(window.innerWidth < 640 ? 290 : 240)
-            }
+            const handleResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
             handleResize()
             window.addEventListener('resize', handleResize)
             return () => window.removeEventListener('resize', handleResize)
@@ -88,6 +92,14 @@ export default function DashboardPage() {
         fetchProfile()
         fetchJobs()
     }, [fetchProfile, fetchJobs])
+
+    const selectedId = selected?.id
+    useEffect(() => {
+        // Bring the sticky detail panel fully into view so its action buttons are not below the fold
+        if (selectedId && window.innerWidth >= 1024) {
+            detailRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        }
+    }, [selectedId])
 
     useEffect(() => {
         setFocusedJobIndex(-1)
@@ -135,11 +147,13 @@ export default function DashboardPage() {
         setActiveProcess('scanning')
         setNotification(null)
         try {
-            const res = await fetch('/api/jobs')
+            // Just over the server's 60s limit so the spinner can never hang indefinitely
+            const res = await fetch('/api/jobs', { signal: AbortSignal.timeout(70_000) })
             const data = await res.json() as ScanResponse
             if (res.ok && data.success) {
+                const more = data.deferred ? `, ${data.deferred} more will be scored on the next scan` : ''
                 setNotification({
-                    message: `Found ${data.found} jobs, saved ${data.saved} new`,
+                    message: `Found ${data.found} jobs, saved ${data.saved} new${more}`,
                     type: 'success'
                 })
                 await fetchJobs()
@@ -147,7 +161,7 @@ export default function DashboardPage() {
                 setNotification({ message: data.error || 'Scan failed', type: 'error' })
             }
         } catch (err) {
-            setNotification({ message: err instanceof Error ? err.message : 'Scan failed', type: 'error' })
+            setNotification({ message: toRequestErrorMessage(err, 'Scan'), type: 'error' })
         } finally {
             setScanning(false)
             setActiveProcess(null)
@@ -159,7 +173,7 @@ export default function DashboardPage() {
         setActiveProcess('rescoring')
         setNotification(null)
         try {
-            const res = await fetch('/api/rescore', { method: 'POST' })
+            const res = await fetch('/api/rescore', { method: 'POST', signal: AbortSignal.timeout(70_000) })
             const data = await res.json() as RescoreResponse
             if (data.success) {
                 setNotification({
@@ -171,7 +185,7 @@ export default function DashboardPage() {
                 setNotification({ message: data.message || data.error || 'Rescore failed', type: 'error' })
             }
         } catch (err) {
-            setNotification({ message: err instanceof Error ? err.message : 'Rescore failed', type: 'error' })
+            setNotification({ message: toRequestErrorMessage(err, 'Rescore'), type: 'error' })
         } finally {
             setRescoring(false)
             setActiveProcess(null)
@@ -205,6 +219,12 @@ export default function DashboardPage() {
                 setActiveProcess(null)
             }
         }
+    }
+
+    const handleGenerateError = (message: string) => {
+        setGenerating(false)
+        setActiveProcess(null)
+        setNotification({ message, type: 'error' })
     }
 
     const handleStatusUpdate = async (jobId: string, status: Job['status'], reason?: string) => {
@@ -310,6 +330,12 @@ export default function DashboardPage() {
         total: jobs.length
     }
 
+    // With a job open on desktop the list column is narrow, so cards go compact and the list takes the freed height
+    const isDesktop = viewport.width >= 1024
+    const isCompact = selected !== null && isDesktop
+    const listHeight = Math.max(300, viewport.height - (isCompact ? 250 : isDesktop ? 420 : 500))
+    const rowHeight = isCompact ? 215 : viewport.width < 640 ? 290 : 240
+
     // Keep refs in sync with latest render values so the keyboard handler (stable [] deps) stays current
     filteredJobsRef.current = filteredJobs
     selectedRef.current = selected
@@ -322,7 +348,7 @@ export default function DashboardPage() {
             <div className="fixed inset-0 z-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 60% 50% at 100% 0%, rgba(197,160,89,0.06) 0%, transparent 70%), radial-gradient(ellipse 60% 50% at 0% 100%, rgba(43,103,119,0.06) 0%, transparent 70%)' }} />
 
             <div role="status" aria-live="polite" className="sr-only">{notification?.message}</div>
-        <div className="relative z-10 max-w-7xl mx-auto px-6 py-12 md:px-8 space-y-12">
+        <div className={`relative z-10 max-w-7xl mx-auto px-6 md:px-8 ${isCompact ? 'py-4 space-y-4' : 'py-12 space-y-12'}`}>
                 <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
                     <div className="flex flex-wrap items-center gap-6 min-h-[48px]">
                         <h1 className="font-syne text-4xl font-bold tracking-tight text-ink flex items-center gap-1">
@@ -331,23 +357,13 @@ export default function DashboardPage() {
 
                         <div className="h-8 w-px bg-line hidden md:block" />
 
-                        <div className="flex items-center gap-3">
-                            {activeProcess && (
-                                <div className="flex items-center gap-3 matte-surface border-line-strong px-4 py-2 rounded-sm shadow-sm animate-in fade-in duration-500">
-                                    <div className="w-2.5 h-2.5 bg-[#c5a059] animate-pulse" />
-                                    <span className="text-[10px] text-ink-secondary font-mono font-bold tracking-[2px] uppercase">
-                                        {activeProcess === 'scanning' ? 'Scanning Sources' : activeProcess === 'rescoring' ? 'Recalibrating' : 'Processing Content'}
-                                    </span>
-                                </div>
-                            )}
-                        </div>
                     </div>
 
                     <div className="flex items-center gap-6 flex-wrap">
                         <div className="flex items-center gap-4">
                             <button onClick={handleScan} disabled={scanning}
                                     className={"group relative px-8 py-3 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-all duration-300 shadow-sm " + (scanning ? 'bg-surface-3 text-ink-muted cursor-not-allowed' : 'bg-ink text-ink-inverse hover:bg-[#c5a059] active:scale-95')}>
-                                {scanning ? 'Processing...' : 'Scan Sources'}
+                                {scanning ? 'Scanning...' : 'Scan Sources'}
                             </button>
 
                             <button onClick={handleRescore} disabled={rescoring}
@@ -362,6 +378,10 @@ export default function DashboardPage() {
                     </div>
                 </header>
 
+                {(activeProcess === 'scanning' || activeProcess === 'rescoring') && (
+                    <ProcessStatus process={activeProcess} />
+                )}
+
                 {notification && (
                     <Notification
                         message={notification.message}
@@ -370,7 +390,7 @@ export default function DashboardPage() {
                     />
                 )}
 
-                {firstTime && (
+                {firstTime && !isCompact && (
                     <div className="matte-surface border-[#c5a059]/30 rounded-sm p-8 flex flex-col md:flex-row items-center justify-between gap-8 shadow-md">
                         <div>
                             <div className="font-syne font-bold text-lg text-ink mb-2 tracking-tight">Configuration Complete</div>
@@ -381,10 +401,10 @@ export default function DashboardPage() {
                     </div>
                 )}
 
-                <StatsGrid stats={stats} />
+                {!isCompact && <StatsGrid stats={stats} />}
 
                 {/* 2-column on desktop when a job is selected; single column otherwise */}
-                <div className={selected ? 'lg:flex lg:items-start lg:gap-0' : ''}>
+                <div ref={detailRef} className={selected ? 'lg:flex lg:items-start lg:gap-0 scroll-mt-4' : ''}>
 
                     {/* Left column: tabs + search + job list */}
                     <div className={`space-y-8 ${selected ? 'lg:w-[400px] lg:shrink-0' : ''}`}>
@@ -426,8 +446,8 @@ export default function DashboardPage() {
                             </div>
                         </div>
 
-                        <div className="bg-surface-1 rounded-sm overflow-hidden h-[calc(100vh-380px)] min-h-[300px] max-h-[calc(100vh-8rem)] flex flex-col relative tactile-pop">
-                            {loading ? (
+                        <div className={`bg-surface-1 rounded-sm overflow-hidden min-h-[300px] flex flex-col relative tactile-pop ${isCompact ? 'h-[calc(100vh-210px)]' : 'h-[calc(100vh-380px)] max-h-[calc(100vh-8rem)]'}`}>
+                            {loading || (scanning && filteredJobs.length === 0) ? (
                                 <div className="overflow-hidden flex-1">
                                     {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} />)}
                                 </div>
@@ -466,6 +486,7 @@ export default function DashboardPage() {
                                                         job={filteredJobs[index]}
                                                         isSelected={selected?.id === filteredJobs[index].id}
                                                         isFocused={focusedJobIndex === index}
+                                                        compact={isCompact}
                                                         index={index}
                                                         onClick={() => setSelected(filteredJobs[index])}
                                                     />
@@ -497,6 +518,7 @@ export default function DashboardPage() {
                                 generating={generating}
                                 onClose={() => setSelected(null)}
                                 onGenerateCoverLetter={handleGenerateCoverLetter}
+                                onGenerateError={handleGenerateError}
                                 onStatusUpdate={(id, status) => {
                                     if (status === 'skipped') {
                                         setSkipJobId(id)
@@ -524,6 +546,7 @@ export default function DashboardPage() {
                             generating={generating}
                             onClose={() => setSelected(null)}
                             onGenerateCoverLetter={handleGenerateCoverLetter}
+                                onGenerateError={handleGenerateError}
                             onStatusUpdate={(id, status) => {
                                 if (status === 'skipped') {
                                     setSkipJobId(id)

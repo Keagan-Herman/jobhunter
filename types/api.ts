@@ -9,6 +9,7 @@ export interface ScanResponse {
     success: boolean
     found: number
     saved: number
+    deferred?: number
     error?: string
 }
 

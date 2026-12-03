@@ -83,6 +83,19 @@
     animation: float 10s ease-in-out infinite;
   }
 
+  @keyframes process-slide {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(300%); }
+  }
+
+  .animate-process-slide {
+    animation: process-slide 1.4s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-process-slide { animation: none; }
+  }
+
   @keyframes organic-grow {
     0% { transform: scale(1) rotate(0deg); border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%; }
     50% { transform: scale(1.05) rotate(2deg); border-radius: 60% 40% 30% 70% / 50% 60% 40% 60%; }

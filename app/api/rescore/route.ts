@@ -5,6 +5,9 @@ import { generateContent } from '@/lib/groq'
 import { NextResponse } from 'next/server'
 import { getUserProfile, getUserFeedbackContext } from '@/lib/profile'
 import { ensureLocalUser } from '@/lib/db/user';
+import { mapWithLimit } from '@/lib/concurrency'
+
+export const maxDuration = 60
 
 export async function POST() {
   try {
@@ -27,7 +30,7 @@ export async function POST() {
     const feedbackContext = await getUserFeedbackContext(userId)
     let rescoredCount = 0
 
-    for (const job of jobsToRescore) {
+    await mapWithLimit(jobsToRescore, 4, async (job) => {
       try {
         const prompt = `
 You are a job matching engine. Score how well this job fits the candidate.
@@ -58,7 +61,7 @@ Respond ONLY with valid JSON, no markdown:
         const message = err instanceof Error ? err.message : String(err)
         console.log(`RESCORE FAILED: ${job.title}, ${message.slice(0, 50)}`)
       }
-    }
+    })
 
     return NextResponse.json({
       success: true,

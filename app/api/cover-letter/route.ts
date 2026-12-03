@@ -7,6 +7,8 @@ import { getUserProfile } from '@/lib/profile'
 import { ensureLocalUser } from '@/lib/db/user';
 import { v4 as uuidv4 } from 'uuid';
 
+export const maxDuration = 60
+
 async function getUserPreferences(userId: string): Promise<{
   tone: string, length: string, context: string
 }> {
@@ -56,7 +58,7 @@ export async function POST(request: Request) {
     }
 
     const job = await db.query.jobs.findFirst({
-      where: eq(jobs.id, jobId)
+      where: and(eq(jobs.id, jobId), eq(jobs.user_id, userId))
     });
 
     if (!job) {
