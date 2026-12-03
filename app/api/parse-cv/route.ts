@@ -1,7 +1,6 @@
 import { generateContent } from '@/lib/groq'
-import { withTimeout } from '@/lib/timeout'
 import { NextResponse } from 'next/server'
-import { extractText } from 'unpdf'
+import { extractPdfText } from '@/lib/extract-pdf'
 import { ensureLocalUser } from '@/lib/db/user';
 
 function cleanPdfText(text: string): string {
@@ -50,11 +49,9 @@ async function handleParseCV(request: Request) {
     let text: string
     try {
       const buffer = await file.arrayBuffer()
-      const { text: extracted } = await withTimeout(
-        extractText(new Uint8Array(buffer), { mergePages: true }),
-        15000,
-        'PDF parsing'
-      )
+      // Run in a worker thread so CPU-bound PDF.js work can't block the event loop.
+      // worker.terminate() fires on timeout, giving a guaranteed hard deadline.
+      const extracted = await extractPdfText(new Uint8Array(buffer))
       text = cleanPdfText(extracted).slice(0, 5000)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)

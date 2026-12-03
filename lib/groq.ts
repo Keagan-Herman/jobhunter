@@ -2,6 +2,9 @@ import Groq from 'groq-sdk'
 import { withRetry } from './retry'
 import { withTimeout } from './timeout'
 
+// llama-3.3-70b-versatile was retired by Groq; gpt-oss is a reasoning model, so keep effort low to leave token budget for the answer
+const MODEL = 'openai/gpt-oss-120b'
+
 const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY || 'dummy-key-for-build'
 })
@@ -11,10 +14,11 @@ export async function generateContent(prompt: string): Promise<string> {
     async () => {
       const response = await withTimeout(
         groq.chat.completions.create({
-          model: 'llama-3.3-70b-versatile',
+          model: MODEL,
           messages: [{ role: 'user', content: prompt }],
           temperature: 0.3,
-          max_tokens: 500
+          max_tokens: 1500,
+          reasoning_effort: 'low'
         }),
         15000,
         'Groq API call'
@@ -29,10 +33,11 @@ export async function generateContent(prompt: string): Promise<string> {
 
 export async function* streamContent(prompt: string): AsyncGenerator<string> {
   const stream = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: MODEL,
     messages: [{ role: 'user', content: prompt }],
     temperature: 0.3,
-    max_tokens: 800,
+    max_tokens: 1500,
+    reasoning_effort: 'low',
     stream: true,
   })
 
