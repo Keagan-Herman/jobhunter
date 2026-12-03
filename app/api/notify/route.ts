@@ -1,4 +1,4 @@
-import { db } from '@/lib/db';
+import { db, initDb } from '@/lib/db';
 import { profiles, jobs } from '@/lib/db/schema';
 import { eq, and, gte, isNotNull } from 'drizzle-orm';
 import { NextResponse } from 'next/server'
@@ -19,6 +19,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    await initDb()
     const userProfiles = await db.query.profiles.findMany({
       where: isNotNull(profiles.full_name)
     });
