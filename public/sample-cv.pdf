@@ -1,0 +1,59 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 2207 >>
+stream
+BT /F2 20 Tf 50 800 Td (JORDAN SAMPLE) Tj ET
+BT /F1 10 Tf 50 774 Td (Full-Stack Software Engineer | Johannesburg, South Africa) Tj ET
+BT /F1 10 Tf 50 758 Td (jordan.sample@example.com | linkedin.com/in/jordan-sample) Tj ET
+BT /F1 10 Tf 50 742 Td (\(Fictional sample CV for the JobHunter demo. Not a real person.\)) Tj ET
+BT /F2 12 Tf 50 718 Td (PROFESSIONAL SUMMARY) Tj ET
+BT /F1 10 Tf 50 700 Td (Full-stack engineer with 4 years of experience building web platforms and internal tools) Tj ET
+BT /F1 10 Tf 50 684 Td (for logistics and fintech clients. Strong in TypeScript, React and Node.js, with hands-on) Tj ET
+BT /F1 10 Tf 50 668 Td (experience integrating third-party APIs and deploying to AWS and Vercel.) Tj ET
+BT /F2 12 Tf 50 644 Td (EXPERIENCE) Tj ET
+BT /F1 10 Tf 50 626 Td (Software Engineer, Brightpath Software \(2023 - Present\)) Tj ET
+BT /F1 10 Tf 50 610 Td (- Led development of a fleet management dashboard used by 40+ dispatchers \(Next.js, PostgreSQL\).) Tj ET
+BT /F1 10 Tf 50 594 Td (- Built REST and webhook integrations with payment and SMS providers, cutting manual work by 30%.) Tj ET
+BT /F1 10 Tf 50 578 Td (- Introduced CI/CD with GitHub Actions and automated testing, reducing release time from days to hours.) Tj ET
+BT /F1 10 Tf 50 562 Td (Junior Web Developer, Pixel Forge Studio \(2022 - 2023\)) Tj ET
+BT /F1 10 Tf 50 546 Td (- Delivered 12 client websites with React, Tailwind CSS and a headless CMS.) Tj ET
+BT /F1 10 Tf 50 530 Td (- Improved page load times by 40% through image optimisation and code splitting.) Tj ET
+BT /F2 12 Tf 50 506 Td (PROJECTS) Tj ET
+BT /F1 10 Tf 50 488 Td (Expense Tracker - mobile-friendly expense app with receipt scanning \(React Native, Firebase\).) Tj ET
+BT /F1 10 Tf 50 472 Td (Open Roster - shift scheduling tool for small clinics \(Next.js, Supabase, Stripe\).) Tj ET
+BT /F2 12 Tf 50 448 Td (SKILLS) Tj ET
+BT /F1 10 Tf 50 430 Td (TypeScript, JavaScript, React, Next.js, Node.js, Python, PostgreSQL, Supabase, REST APIs,) Tj ET
+BT /F1 10 Tf 50 414 Td (Docker, AWS, Vercel, Git, CI/CD, Jest, Tailwind CSS) Tj ET
+BT /F2 12 Tf 50 390 Td (EDUCATION) Tj ET
+BT /F1 10 Tf 50 372 Td (BSc Computer Science, University of Example \(2018 - 2021\)) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000002509 00000 n 
+0000002579 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+2654
+%%EOF
