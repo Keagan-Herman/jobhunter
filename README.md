@@ -4,6 +4,12 @@ A local-first, single-user AI job search tool. Finds relevant listings, scores t
 
 Live demo: https://jobhunter-amber.vercel.app (each visitor gets a private profile, see [Hosted demo](#hosted-demo)).
 
+## What it is
+A local-first, single-user job search tool built with Next.js. It pulls listings from Adzuna and JSearch, scores them against a parsed CV, tracks applications, and drafts cover letters using Groq models.
+
+## Who it is for
+People running their own job search who want one place to find, rank and track roles without handing their data to a hosted service.
+
 ## Features
 
 - **Job scanning**: fetches live listings from Adzuna and JSearch, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
