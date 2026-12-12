@@ -240,7 +240,7 @@ describe('pipeline, skills gap, devices and deletion', () => {
 
   test('the skills gap counts missing skills across good recent matches', async () => {
     const user = await addUser()
-    await addJob(user, { missing_skills: ['Docker', 'AWS'] })
+    await addJob(user, { score: 90, missing_skills: ['Docker', 'AWS'] })
     await addJob(user, { missing_skills: ['docker'] })
     await addJob(user, { score: 30, missing_skills: ['Kubernetes'] })
     const gap = await queries.skillsGap(user, 7)
