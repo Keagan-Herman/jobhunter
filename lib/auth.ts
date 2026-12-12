@@ -9,12 +9,13 @@ import { authUser, authSession, authAccount, authVerification, authRateLimit } f
 import { buildSignInCodeEmail } from '@/lib/auth-email'
 
 import { authEnabled } from '@/lib/auth-enabled'
-import { signInMethods } from '@/lib/auth-methods'
+import { signInMethods, MIN_PASSWORD_LENGTH } from '@/lib/auth-methods'
 
 export { authEnabled }
 
 // The phone app (see the companion app plan) opens links with this scheme.
 const APP_SCHEME = process.env.APP_SCHEME || 'jobhunter://'
+
 
 function createAuth() {
   const methods = signInMethods()
@@ -47,6 +48,16 @@ function createAuth() {
           clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
         },
       } : {}),
+    },
+    // Email addresses aren't checked (that needs a sender on a domain), so a password account's email
+    // stays unverified. Better Auth then refuses to join a Google or GitHub sign-in onto it (its
+    // accountLinking.requireLocalEmailVerified defaults to true; don't turn it off), so nobody can
+    // sign up with someone else's email and get into their account when the real owner uses Google.
+    emailAndPassword: {
+      enabled: methods.password,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: 128,
+      autoSignIn: true,
     },
     session: {
       expiresIn: 60 * 60 * 24 * 60, // 60 days: a job search runs for months
