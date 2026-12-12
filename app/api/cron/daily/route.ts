@@ -5,6 +5,7 @@ import { NextResponse } from 'next/server'
 import { isCronAuthorised } from '@/lib/cron-auth'
 import { runScan } from '@/lib/scan'
 import { sendDigest } from '@/lib/digest'
+import { ensureShortlist } from '@/lib/shortlist'
 import { isAllowedRecipient } from '@/lib/digest-email'
 
 export const maxDuration = 60
@@ -39,6 +40,8 @@ export async function GET(request: Request) {
       try {
         const scan = await runScan(profile.id, { ignoreCooldown: true })
         entry.scan = scan.success ? `saved ${scan.saved}` : scan.error
+        // Stored even when the email is off, so the phone app shows the same morning shortlist
+        await ensureShortlist(profile.id)
         const fresh = await db.query.profiles.findFirst({ where: eq(profiles.id, profile.id) })
         entry.email = await sendDigest(fresh ?? profile)
       } catch (err: unknown) {

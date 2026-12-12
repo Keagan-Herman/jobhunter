@@ -2,7 +2,8 @@ import { randomUUID } from 'crypto';
 import { cookies, headers } from 'next/headers';
 import { db, initDb } from './index';
 import {
-  profiles, jobs, jobFeedback, coverLetters, coverLetterPatterns, learnedSignals, interviewOutcomes
+  profiles, jobs, jobFeedback, coverLetters, coverLetterPatterns, learnedSignals, interviewOutcomes,
+  shortlistItems, devices
 } from './schema';
 import { eq } from 'drizzle-orm';
 import { authEnabled, getAuth } from '@/lib/auth';
@@ -19,9 +20,14 @@ export interface SignedInAccount {
 
 // The signed-in account, or null for a guest (or when accounts are off).
 export async function getSignedInAccount(): Promise<SignedInAccount | null> {
+  return accountFromHeaders(await headers());
+}
+
+// Same, from a request's headers. The phone app sends its session cookie in the Cookie header.
+export async function accountFromHeaders(requestHeaders: Headers): Promise<SignedInAccount | null> {
   if (!authEnabled()) return null;
   try {
-    const session = await getAuth().api.getSession({ headers: await headers() });
+    const session = await getAuth().api.getSession({ headers: requestHeaders });
     return session ? { id: session.user.id, email: session.user.email } : null;
   } catch (err) {
     // A broken session must not lock anyone out of the app: treat it as signed out.
@@ -83,6 +89,8 @@ export async function claimGuestProfile(account: SignedInAccount, guestId: strin
     db.update(coverLetterPatterns).set({ user_id: account.id }).where(eq(coverLetterPatterns.user_id, guestId)),
     db.update(learnedSignals).set({ user_id: account.id }).where(eq(learnedSignals.user_id, guestId)),
     db.update(interviewOutcomes).set({ user_id: account.id }).where(eq(interviewOutcomes.user_id, guestId)),
+    db.update(shortlistItems).set({ user_id: account.id }).where(eq(shortlistItems.user_id, guestId)),
+    db.update(devices).set({ user_id: account.id }).where(eq(devices.user_id, guestId)),
     db.delete(profiles).where(eq(profiles.id, guestId)),
   ]);
 }

@@ -24,6 +24,9 @@ export const profiles = sqliteTable('profiles', {
   last_scan_at: text('last_scan_at'),
   // Company career boards to search, e.g. "greenhouse:yoco" or a jobs.lever.co link
   career_boards: text('career_boards', { mode: 'json' }).$type<string[]>(),
+  // Phone app settings: morning push on or off, and the lowest score that makes the daily shortlist.
+  push_enabled: integer('push_enabled', { mode: 'boolean' }).default(true),
+  shortlist_min_score: integer('shortlist_min_score').default(60),
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
 });
@@ -69,6 +72,10 @@ export const jobs = sqliteTable('jobs', {
   outcome: text('outcome'),
   // When it was marked applied (ISO), for follow-up reminders.
   applied_at: text('applied_at'),
+  // Kept from the phone app: still pending, but the person wants it (the app's "Saved" list). ISO.
+  saved_at: text('saved_at'),
+  // When the person last saved, skipped or applied from the shortlist (ISO).
+  decided_at: text('decided_at'),
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
 });
@@ -77,8 +84,10 @@ export const jobFeedback = sqliteTable('job_feedback', {
   id: text('id').primaryKey(),
   user_id: text('user_id').references(() => profiles.id, { onDelete: 'cascade' }),
   job_id: text('job_id').references(() => jobs.id, { onDelete: 'cascade' }),
-  action: text('action').notNull(), // applied, skipped
+  action: text('action').notNull(), // applied, interviewing, skipped, pending, saved
   reason: text('reason'),
+  // Set by the phone app so a retried request is only counted once (unique per user).
+  client_id: text('client_id'),
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
@@ -186,6 +195,28 @@ export const authRateLimit = sqliteTable('auth_rate_limit', {
   key: text('key').notNull().unique(),
   count: integer('count').notNull(),
   lastRequest: integer('last_request').notNull(),
+});
+
+// The daily shortlist: the same 5 jobs for the email, the push and the app. One row per job per day.
+// Created by migration 5 in lib/db/index.ts.
+export const shortlistItems = sqliteTable('shortlist_items', {
+  user_id: text('user_id').notNull(),
+  job_id: text('job_id').notNull(),
+  shortlist_date: text('shortlist_date').notNull(), // YYYY-MM-DD, South African time
+  rank: integer('rank').notNull(),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+});
+
+// Phones registered for push notifications. Created by migration 5.
+export const devices = sqliteTable('devices', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id').notNull(),
+  expo_push_token: text('expo_push_token').notNull().unique(),
+  platform: text('platform').notNull(), // android, ios
+  app_version: text('app_version'),
+  last_seen_at: text('last_seen_at'),
+  disabled_at: text('disabled_at'),
+  created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
 // Relations

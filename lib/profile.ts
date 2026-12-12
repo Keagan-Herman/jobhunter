@@ -50,11 +50,17 @@ export async function getUserFeedbackContext(userId: string): Promise<string> {
     .map((f) => `- Applied to "${f.job!.title}" at ${f.job!.company}${f.reason ? `, liked: ${f.reason}` : ''}`)
     .join('\n')
 
+  // Saved from the phone app: wanted, but not applied to yet
+  const saved = feedback
+    .filter((f) => f.action === 'saved' && f.job)
+    .map((f) => `- Saved "${f.job!.title}" at ${f.job!.company}`)
+    .join('\n')
+
   return `
 PAST BEHAVIOUR (use this to calibrate your score):
 Jobs they applied to:
 ${applied || 'None yet'}
-
+${saved ? `\nJobs they saved for later:\n${saved}\n` : ''}
 Jobs they skipped:
 ${skipped || 'None yet'}
 `.trim()
