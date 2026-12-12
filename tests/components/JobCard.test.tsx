@@ -38,9 +38,18 @@ describe('JobCard', () => {
     expect(handleClick).toHaveBeenCalledTimes(1)
   })
 
-  it('applies selected styles when isSelected is true', () => {
+  it('applies the selected background when isSelected is true', () => {
     const { container } = render(<JobCard job={mockJob} isSelected={true} onClick={() => {}} index={0} />)
-    expect(container.firstChild).toHaveClass('bg-[#f0f0eb]')
-    expect(container.firstChild).toHaveClass('border-l-[#c5a059]')
+    expect(container.firstChild).toHaveClass('bg-highlight')
+  })
+
+  it('applies the selected ring when isSelected is true', () => {
+    const { container } = render(<JobCard job={mockJob} isSelected={true} onClick={() => {}} index={0} />)
+    expect(container.firstChild).toHaveClass('ring-[#c5a059]/40')
+  })
+
+  it('shows a dash instead of a number when the job is not scored', () => {
+    render(<JobCard job={{ ...mockJob, score: null, score_is_fallback: true }} isSelected={false} onClick={() => {}} index={0} />)
+    expect(screen.getByText('NOT SCORED')).toBeInTheDocument()
   })
 })
