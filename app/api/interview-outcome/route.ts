@@ -1,10 +1,10 @@
 import { db } from '@/lib/db';
 import { jobs, interviewOutcomes, learnedSignals } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { generateContent } from '@/lib/groq'
 import { NextResponse } from 'next/server'
 import { ensureLocalUser } from '@/lib/db/user';
 import { v4 as uuidv4 } from 'uuid';
+import { parseOutcome } from '@/lib/follow-up';
 
 async function updateLearnedSignals(
   userId: string,
@@ -49,17 +49,32 @@ async function updateLearnedSignals(
   }
 }
 
+// Records how an application ended (offer, rejected, no reply, withdrew), or reopens it with outcome null.
+// The job keeps its applied or interviewing status, so it still counts as one you wanted.
 export async function POST(request: Request) {
   try {
     const userId = await ensureLocalUser();
 
-    const { jobId, outcome, feedback, interviewRound } = await request.json()
+    const { jobId, outcome: rawOutcome, feedback, interviewRound } = await request.json()
+    const outcome = parseOutcome(rawOutcome)
+    if (rawOutcome !== null && !outcome) {
+      return NextResponse.json({ error: 'Unknown outcome' }, { status: 400 })
+    }
 
     const job = await db.query.jobs.findFirst({
         where: and(eq(jobs.id, jobId), eq(jobs.user_id, userId))
     });
 
     if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 })
+    if (job.status !== 'applied' && job.status !== 'interviewing') {
+      return NextResponse.json({ error: 'Mark the job applied before recording an outcome' }, { status: 400 })
+    }
+
+    await db.update(jobs)
+      .set({ outcome, updated_at: new Date().toISOString() })
+      .where(and(eq(jobs.id, jobId), eq(jobs.user_id, userId)));
+
+    if (!outcome) return NextResponse.json({ success: true, outcome: null })
 
     await db.insert(interviewOutcomes).values({
       id: uuidv4(),
@@ -70,53 +85,13 @@ export async function POST(request: Request) {
       feedback: feedback || null
     })
 
-    const statusMap: Record<string, string> = {
-      offer: 'interviewing',
-      rejected_after_interview: 'skipped',
-      withdrew: 'skipped',
-      ghosted: 'skipped'
+    // An offer says the job was a good fit and a rejection says it may not have been. No reply or
+    // withdrawing says little about fit, so those don't change what the scorer learns.
+    if (outcome === 'offer' || outcome === 'rejected') {
+      await updateLearnedSignals(userId, job, outcome === 'offer' ? 'positive' : 'negative')
     }
 
-    await db.update(jobs)
-      .set({ status: statusMap[outcome] || 'interviewing' })
-      .where(and(eq(jobs.id, jobId), eq(jobs.user_id, userId)));
-
-    const isPositive = outcome === 'offer'
-    await updateLearnedSignals(
-      userId,
-      job,
-      isPositive ? 'positive' : 'negative'
-    )
-
-    if (outcome === 'offer') {
-      const prompt = `
-Analyze this job that resulted in an offer and identify 2-3 key factors that made it a strong fit.
-
-JOB:
-Title: ${job.title}
-Company: ${job.company}
-Stack: ${(job.stack || []).join(', ')}
-Seniority: ${job.seniority}
-Work Style: ${job.work_style}
-Description: ${job.description?.slice(0, 400)}
-
-Return ONLY valid JSON:
-{
-  "factors": [
-    "factor 1",
-    "factor 2"
-  ]
-}
-`
-      try {
-        const text = await generateContent(prompt)
-        const clean = text.replace(/\`\`\`json|\`\`\`/g, '').trim()
-        const { factors } = JSON.parse(clean)
-        console.log('Offer factors:', factors)
-      } catch {}
-    }
-
-    return NextResponse.json({ success: true })
+    return NextResponse.json({ success: true, outcome })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
     return NextResponse.json({ error: message }, { status: 500 })

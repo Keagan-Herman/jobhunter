@@ -9,6 +9,9 @@ import { ProcessStatus } from '@/components/dashboard/ProcessStatus'
 import { List } from 'react-window'
 import { DetailPanel } from '@/components/dashboard/DetailPanel'
 import { SkipModal } from '@/components/dashboard/SkipModal'
+import { FollowUps } from '@/components/dashboard/FollowUps'
+import { ScoreLinkModal } from '@/components/dashboard/ScoreLinkModal'
+import { followUpDate, type Outcome } from '@/lib/follow-up'
 import { Notification, NotificationType } from '@/components/dashboard/Notification'
 import { AccountButton } from '@/components/account/AccountButton'
 import { trackEvent } from '@/lib/analytics'
@@ -23,6 +26,29 @@ function toRequestErrorMessage(err: unknown, action: string): string {
     return err instanceof Error ? err.message : `${action} failed`
 }
 
+type Tab = 'pending' | 'applied' | 'interviewing' | 'closed' | 'skipped'
+const TABS: Tab[] = ['pending', 'applied', 'interviewing', 'closed', 'skipped']
+
+// "Closed" holds applications with a final outcome (offer, rejected, no reply, withdrew);
+// applied and interviewing only show the ones still open.
+function inTab(job: Job, tab: Tab): boolean {
+    if (tab === 'closed') return Boolean(job.outcome)
+    if (tab === 'applied' || tab === 'interviewing') return job.status === tab && !job.outcome
+    return job.status === tab
+}
+
+const SHORTCUTS: [string, string][] = [
+    ['J / K', 'Move down / up'],
+    ['Enter', 'Open the job'],
+    ['Esc', 'Close'],
+    ['A', 'Mark applied'],
+    ['I', 'Mark interviewing'],
+    ['S', 'Skip'],
+    ['O', 'Open the listing'],
+    ['/', 'Search'],
+    ['?', 'Show these shortcuts'],
+]
+
 export default function DashboardPage() {
     const [jobs, setJobs] = useState<Job[]>([])
     const [selected, setSelected] = useState<Job | null>(null)
@@ -32,7 +58,7 @@ export default function DashboardPage() {
     const [generating, setGenerating] = useState(false)
     const [rescoring, setRescoring] = useState(false)
     const [activeProcess, setActiveProcess] = useState<'scanning' | 'rescoring' | 'generating' | null>(null)
-    const [activeTab, setActiveTab] = useState<'pending' | 'applied' | 'interviewing' | 'skipped'>('pending')
+    const [activeTab, setActiveTab] = useState<Tab>('pending')
     const [profile, setProfile] = useState<Profile | null>(null)
     const [firstTime, setFirstTime] = useState(false)
 
@@ -44,6 +70,10 @@ export default function DashboardPage() {
 
     const [showSkipModal, setShowSkipModal] = useState(false)
     const [skipJobId, setSkipJobId] = useState<string | null>(null)
+    const [showScoreLink, setShowScoreLink] = useState(false)
+    const [showShortcuts, setShowShortcuts] = useState(false)
+    const modalOpenRef = useRef(false)
+    const shortcutActionRef = useRef<(key: string, job: Job) => void>(() => {})
 
     const [viewport, setViewport] = useState({ width: 1280, height: 720 })
     const detailRef = useRef<HTMLDivElement>(null)
@@ -111,7 +141,9 @@ export default function DashboardPage() {
     useEffect(() => {
         const onKeyDown = (e: KeyboardEvent) => {
             const tag = (e.target as HTMLElement).tagName
-            if (tag === 'INPUT' || tag === 'TEXTAREA') return
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+            if (e.metaKey || e.ctrlKey || e.altKey) return
+            if (modalOpenRef.current) return
 
             const list = filteredJobsRef.current
             const idx = focusedJobIndexRef.current
@@ -137,6 +169,15 @@ export default function DashboardPage() {
             } else if (e.key === '/') {
                 e.preventDefault()
                 searchInputRef.current?.focus()
+            } else if (e.key === '?') {
+                e.preventDefault()
+                setShowShortcuts(open => !open)
+            } else if (['a', 'i', 's', 'o'].includes(e.key)) {
+                // Act on the open job, or else the highlighted one in the list
+                const job = selectedRef.current ?? (idx >= 0 && idx < list.length ? list[idx] : null)
+                if (!job) return
+                e.preventDefault()
+                shortcutActionRef.current(e.key, job)
             }
         }
         window.addEventListener('keydown', onKeyDown)
@@ -231,16 +272,23 @@ export default function DashboardPage() {
     }
 
     const handleStatusUpdate = async (jobId: string, status: Job['status'], reason?: string) => {
-        setJobs((prev: Job[]) => prev.map(j => j.id === jobId ? { ...j, status } : j))
-        if (selected?.id === jobId) setSelected((prev: Job | null) => prev ? { ...prev, status } : null)
+        // Moving a job back to the list or skipping it reopens it
+        const reopens = status === 'pending' || status === 'skipped'
+        const patch = (j: Job): Job => ({ ...j, status, outcome: reopens ? null : j.outcome })
+        setJobs((prev: Job[]) => prev.map(j => j.id === jobId ? patch(j) : j))
+        if (selected?.id === jobId) setSelected((prev: Job | null) => prev ? patch(prev) : null)
 
         try {
             const res = await fetch('/api/feedback', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ jobId, action: status === 'skipped' ? 'skipped' : 'applied', reason })
+                body: JSON.stringify({ jobId, action: status, reason })
             })
             if (!res.ok) throw new Error('Failed to update status')
+            const data: { applied_at?: string | null; follow_up_date?: string | null } = await res.json()
+            const dates = { applied_at: data.applied_at ?? null, follow_up_date: data.follow_up_date ?? null }
+            setJobs(prev => prev.map(j => j.id === jobId ? { ...j, ...dates } : j))
+            setSelected(prev => prev?.id === jobId ? { ...prev, ...dates } : prev)
             if (status === 'applied') trackEvent('job_applied')
         } catch (err) {
             setNotification({
@@ -249,6 +297,22 @@ export default function DashboardPage() {
             })
             await fetchJobs()
         }
+    }
+
+    const requestStatus = (job: Job, status: Job['status']) => {
+        if (status === 'skipped') {
+            setSkipJobId(job.id)
+            setShowSkipModal(true)
+        } else {
+            handleStatusUpdate(job.id, status)
+        }
+    }
+
+    shortcutActionRef.current = (key: string, job: Job) => {
+        if (key === 'a' && job.status !== 'applied') requestStatus(job, 'applied')
+        else if (key === 'i' && job.status !== 'interviewing') requestStatus(job, 'interviewing')
+        else if (key === 's' && job.status !== 'skipped') requestStatus(job, 'skipped')
+        else if (key === 'o' && job.url && /^https?:\/\//i.test(job.url)) window.open(job.url, '_blank', 'noopener,noreferrer')
     }
 
     const handleSaveTracking = async (trackingData: {
@@ -298,24 +362,61 @@ export default function DashboardPage() {
         })
     }
 
-    const handleInterviewOutcome = async (outcome: string) => {
-        if (!selected) return
-        await fetch('/api/interview-outcome', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ jobId: selected.id, outcome, interviewRound: 1 })
+    const setOutcome = async (job: Job, outcome: Outcome | null) => {
+        const previous = job.outcome ?? null
+        setJobs(prev => prev.map(j => j.id === job.id ? { ...j, outcome } : j))
+        setSelected(prev => prev?.id === job.id ? { ...prev, outcome } : prev)
+        try {
+            const res = await fetch('/api/interview-outcome', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ jobId: job.id, outcome, interviewRound: 1 })
+            })
+            if (!res.ok) throw new Error('Failed to save the outcome')
+        } catch (err) {
+            setJobs(prev => prev.map(j => j.id === job.id ? { ...j, outcome: previous } : j))
+            setSelected(prev => prev?.id === job.id ? { ...prev, outcome: previous } : prev)
+            setNotification({ message: err instanceof Error ? err.message : 'Failed to save the outcome', type: 'error' })
+        }
+    }
+
+    const handleInterviewOutcome = async (outcome: Outcome | null) => {
+        if (selected) await setOutcome(selected, outcome)
+    }
+
+    // "Followed up" pushes the reminder a week out
+    const handleFollowedUp = async (job: Job) => {
+        const next = followUpDate(new Date())
+        setJobs(prev => prev.map(j => j.id === job.id ? { ...j, follow_up_date: next } : j))
+        setSelected(prev => prev?.id === job.id ? { ...prev, follow_up_date: next } : prev)
+        try {
+            const res = await fetch('/api/jobs/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: job.id, follow_up_date: next })
+            })
+            if (!res.ok) throw new Error('Failed to save the follow-up')
+        } catch (err) {
+            setNotification({ message: err instanceof Error ? err.message : 'Failed to save the follow-up', type: 'error' })
+            await fetchJobs()
+        }
+    }
+
+    const handleScored = (job: Job, existing: boolean) => {
+        setShowScoreLink(false)
+        if (!existing) setJobs(prev => [job, ...prev])
+        const tab = TABS.find(t => inTab(job, t)) ?? 'pending'
+        setActiveTab(tab)
+        setSelected(job)
+        setNotification({
+            message: existing ? 'You already have this job, so here it is.' : `Scored ${job.title}: ${job.score ?? 'not scored'}${job.score != null ? '/100' : ''}`,
+            type: existing ? 'info' : 'success'
         })
-        setJobs(prev => prev.map(j =>
-            j.id === selected.id
-                ? { ...j, status: outcome === 'offer' ? 'interviewing' : 'skipped' } as Job
-                : j
-        ))
-        setSelected(null)
+        if (!existing) trackEvent('job_link_scored')
     }
 
     const filteredJobs: Job[] = jobs.filter(j => {
-        const matchesTab = j.status === activeTab
-        if (!matchesTab) return false
+        if (!inTab(j, activeTab)) return false
 
         if (!searchQuery) return true
 
@@ -328,9 +429,9 @@ export default function DashboardPage() {
     })
 
     const stats: { pending: number; applied: number; interviewing: number; total: number } = {
-        pending: jobs.filter(j => j.status === 'pending').length,
-        applied: jobs.filter(j => j.status === 'applied').length,
-        interviewing: jobs.filter(j => j.status === 'interviewing').length,
+        pending: jobs.filter(j => inTab(j, 'pending')).length,
+        applied: jobs.filter(j => inTab(j, 'applied')).length,
+        interviewing: jobs.filter(j => inTab(j, 'interviewing')).length,
         total: jobs.length
     }
 
@@ -344,6 +445,7 @@ export default function DashboardPage() {
     filteredJobsRef.current = filteredJobs
     selectedRef.current = selected
     focusedJobIndexRef.current = focusedJobIndex
+    modalOpenRef.current = showSkipModal || showScoreLink || showShortcuts
 
     return (
         <div className="min-h-screen bg-surface-2 text-ink font-sans selection:bg-[#c5a05920] selection:text-ink">
@@ -368,6 +470,11 @@ export default function DashboardPage() {
                             <button onClick={handleScan} disabled={scanning}
                                     className={"group relative px-8 py-3 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-all duration-300 shadow-sm " + (scanning ? 'bg-surface-3 text-ink-muted cursor-not-allowed' : 'bg-ink text-ink-inverse hover:bg-[#c5a059] active:scale-95')}>
                                 {scanning ? 'Scanning...' : 'Scan Sources'}
+                            </button>
+
+                            <button onClick={() => setShowScoreLink(true)}
+                                    className="px-6 py-3 rounded-sm border border-line bg-surface-1 text-ink-secondary font-mono text-[11px] font-bold tracking-[2px] uppercase hover:bg-surface-2 transition-all active:scale-95 tactile-pop">
+                                Score a job
                             </button>
 
                             <button onClick={handleRescore} disabled={rescoring}
@@ -409,6 +516,15 @@ export default function DashboardPage() {
 
                 {!isCompact && <StatsGrid stats={stats} />}
 
+                {!isCompact && (
+                    <FollowUps
+                        jobs={jobs}
+                        onOpen={job => { setActiveTab(TABS.find(t => inTab(job, t)) ?? 'applied'); setSelected(job) }}
+                        onFollowedUp={handleFollowedUp}
+                        onNoReply={job => setOutcome(job, 'ghosted')}
+                    />
+                )}
+
                 {/* 2-column on desktop when a job is selected; single column otherwise */}
                 <div ref={detailRef} className={selected ? 'lg:flex lg:items-start lg:gap-0 scroll-mt-4' : ''}>
 
@@ -416,13 +532,13 @@ export default function DashboardPage() {
                     <div className={`space-y-8 ${selected ? 'lg:w-[400px] lg:shrink-0' : ''}`}>
                         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-px">
                             <div role="tablist" className="flex flex-wrap gap-6 md:gap-8 overflow-x-auto scrollbar-hide">
-                            {(['pending', 'applied', 'interviewing', 'skipped'] as const).map(tab => (
+                            {TABS.map(tab => (
                                 <button key={tab}
                                         role="tab"
                                         aria-selected={activeTab === tab}
                                         onClick={() => { setActiveTab(tab) }}
                                         className={"pb-5 min-h-[44px] font-sans text-[12px] font-medium tracking-[0.5px] uppercase transition-all relative shrink-0 " + (activeTab === tab ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary')}>
-                                    {tab} <span className={"ml-2 px-1.5 py-0.5 rounded-sm text-[9px] " + (activeTab === tab ? 'bg-ink text-ink-inverse' : 'bg-line text-ink-muted')}>{jobs.filter(j => j.status === tab).length}</span>
+                                    {tab} <span className={"ml-2 px-1.5 py-0.5 rounded-sm text-[9px] " + (activeTab === tab ? 'bg-ink text-ink-inverse' : 'bg-line text-ink-muted')}>{jobs.filter(j => inTab(j, tab)).length}</span>
                                     {activeTab === tab && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#c5a059]" />}
                                 </button>
                             ))}
@@ -461,7 +577,7 @@ export default function DashboardPage() {
                                 <div className="py-24 text-center flex-1 flex flex-col items-center justify-center px-12 animate-in fade-in duration-700">
                                     <div className="relative mb-8" aria-hidden="true">
                                         <div className="w-20 h-20 bg-surface-3 border border-line-strong flex items-center justify-center text-3xl grayscale opacity-40">
-                                            {activeTab === 'pending' ? '🔍' : activeTab === 'applied' ? '✉️' : activeTab === 'interviewing' ? '🤝' : '⏭️'}
+                                            {activeTab === 'pending' ? '🔍' : activeTab === 'applied' ? '✉️' : activeTab === 'interviewing' ? '🤝' : activeTab === 'closed' ? '📁' : '⏭️'}
                                         </div>
                                     </div>
                                     <h3 className="font-syne font-bold text-xl text-ink mb-4 tracking-tight">No {activeTab} records</h3>
@@ -501,7 +617,7 @@ export default function DashboardPage() {
                                         />
                                     </div>
                                     <div className="shrink-0 border-t border-line px-6 py-3 flex items-center gap-5 bg-surface-2" aria-hidden="true">
-                                        {[['J/K', 'navigate'], ['↵', 'open'], ['/', 'search'], ['Esc', 'close']].map(([key, label]) => (
+                                        {[['J/K', 'navigate'], ['↵', 'open'], ['A', 'applied'], ['S', 'skip'], ['?', 'all shortcuts']].map(([key, label]) => (
                                             <span key={key} className="flex items-center gap-1.5 text-[10px] text-ink-muted font-mono">
                                                 <kbd className="px-1.5 py-0.5 bg-surface-1 border border-line text-[10px] font-mono text-ink-secondary">{key}</kbd>
                                                 {label}
@@ -526,12 +642,8 @@ export default function DashboardPage() {
                                 onGenerateCoverLetter={handleGenerateCoverLetter}
                                 onGenerateError={handleGenerateError}
                                 onStatusUpdate={(id, status) => {
-                                    if (status === 'skipped') {
-                                        setSkipJobId(id)
-                                        setShowSkipModal(true)
-                                    } else {
-                                        handleStatusUpdate(id, status)
-                                    }
+                                    const job = jobs.find(j => j.id === id)
+                                    if (job) requestStatus(job, status)
                                 }}
                                 onInterviewOutcome={handleInterviewOutcome}
                                 onSaveTracking={handleSaveTracking}
@@ -554,12 +666,8 @@ export default function DashboardPage() {
                             onGenerateCoverLetter={handleGenerateCoverLetter}
                                 onGenerateError={handleGenerateError}
                             onStatusUpdate={(id, status) => {
-                                if (status === 'skipped') {
-                                    setSkipJobId(id)
-                                    setShowSkipModal(true)
-                                } else {
-                                    handleStatusUpdate(id, status)
-                                }
+                                const job = jobs.find(j => j.id === id)
+                                if (job) requestStatus(job, status)
                             }}
                             onInterviewOutcome={handleInterviewOutcome}
                             onSaveTracking={handleSaveTracking}
@@ -568,6 +676,32 @@ export default function DashboardPage() {
                     </div>
                 )}
             </div>
+
+            {showScoreLink && (
+                <ScoreLinkModal onClose={() => setShowScoreLink(false)} onScored={handleScored} />
+            )}
+
+            {showShortcuts && (
+                <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setShowShortcuts(false)}>
+                    <div role="dialog" aria-modal="true" aria-labelledby="shortcuts-title"
+                         className="w-full max-w-sm bg-surface-2 border border-line rounded-sm p-6 space-y-4 shadow-xl"
+                         onClick={e => e.stopPropagation()}
+                         onKeyDown={e => { if (e.key === 'Escape' || e.key === '?') setShowShortcuts(false) }}
+                         tabIndex={-1}
+                         ref={el => el?.focus()}>
+                        <h2 id="shortcuts-title" className="font-syne font-bold text-lg text-ink">Keyboard shortcuts</h2>
+                        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+                            {SHORTCUTS.map(([key, label]) => (
+                                <div key={key} className="contents">
+                                    <dt><kbd className="px-1.5 py-0.5 bg-surface-1 border border-line text-[11px] font-mono text-ink-secondary">{key}</kbd></dt>
+                                    <dd className="text-ink-secondary">{label}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <p className="text-xs text-ink-muted">A, I, S and O act on the open job, or the highlighted one.</p>
+                    </div>
+                </div>
+            )}
 
             {showSkipModal && (
                 <SkipModal

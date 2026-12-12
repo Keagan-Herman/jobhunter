@@ -2,14 +2,14 @@
 // the free tiers for everyone. Pure helpers live here so they can be tested without a database;
 // lib/usage.ts does the counting.
 
-export type UsageKind = 'scan' | 'rescore' | 'cover_letter' | 'parse_cv'
+export type UsageKind = 'scan' | 'rescore' | 'cover_letter' | 'parse_cv' | 'score_link'
 
-export const USAGE_KINDS: UsageKind[] = ['scan', 'rescore', 'cover_letter', 'parse_cv']
+export const USAGE_KINDS: UsageKind[] = ['scan', 'rescore', 'cover_letter', 'parse_cv', 'score_link']
 
 // Per person per day, and for the whole site per day (guests can clear their cookie and come back as
 // someone new, so the site-wide cap is what actually protects the API keys).
-const DEFAULT_PER_USER: Record<UsageKind, number> = { scan: 3, rescore: 3, cover_letter: 10, parse_cv: 5 }
-const DEFAULT_SITE: Record<UsageKind, number> = { scan: 150, rescore: 150, cover_letter: 300, parse_cv: 100 }
+const DEFAULT_PER_USER: Record<UsageKind, number> = { scan: 3, rescore: 3, cover_letter: 10, parse_cv: 5, score_link: 10 }
+const DEFAULT_SITE: Record<UsageKind, number> = { scan: 150, rescore: 150, cover_letter: 300, parse_cv: 100, score_link: 200 }
 
 export const SITE_SUBJECT = '*'
 
@@ -53,6 +53,7 @@ const LABELS: Record<UsageKind, string> = {
   rescore: 'recalibrations',
   cover_letter: 'cover letters',
   parse_cv: 'CV uploads',
+  score_link: 'scored links',
 }
 
 export function limitMessage(kind: UsageKind, scope: 'user' | 'site', limit: number): string {

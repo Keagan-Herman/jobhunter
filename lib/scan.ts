@@ -121,36 +121,7 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
 
   let saved = 0
   for (const [index, { job, stack }] of candidates.entries()) {
-    const result = scoreResults[index]
-    await db.insert(jobs).values({
-      id: uuidv4(),
-      user_id: userId,
-      external_id: job.id,
-      title: job.title,
-      company: job.company,
-      location: job.location || 'Unknown',
-      description: job.description.slice(0, STORED_DESCRIPTION_CHARS),
-      salary_min: job.salary_min,
-      salary_max: job.salary_max,
-      salary_currency: job.salary_currency ?? null,
-      salary_period: job.salary_period ?? null,
-      description_is_snippet: job.description_is_snippet ?? false,
-      url: job.url,
-      stack: result.stack || stack,
-      score: result.score,
-      score_reason: result.reason,
-      score_is_fallback: result.score_is_fallback,
-      culture_fit: result.culture_fit,
-      interview_prep: result.interview_prep,
-      matched_skills: result.matched_skills,
-      missing_skills: result.missing_skills,
-      dealbreakers: result.dealbreakers,
-      status: 'pending',
-      source: job.source,
-      seniority: detectSeniority(job.title),
-      work_style: detectWorkStyle(job.description),
-      stack_overlap: calculateStackOverlap(stack, userSkills)
-    })
+    await saveScoredJob(userId, job, stack, scoreResults[index], userSkills)
     saved++
   }
 
@@ -174,4 +145,39 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
     deferred: resultsToScore.length - candidates.length,
     scored: saved
   }
+}
+
+// Saves one scored listing as a pending job for the user and returns its new id.
+export async function saveScoredJob(userId: string, job: RawJob, stack: string[], result: ScoreResult, userSkills: string[]): Promise<string> {
+  const id = uuidv4()
+  await db.insert(jobs).values({
+    id,
+    user_id: userId,
+    external_id: job.id,
+    title: job.title,
+    company: job.company,
+    location: job.location || 'Unknown',
+    description: job.description.slice(0, STORED_DESCRIPTION_CHARS),
+    salary_min: job.salary_min,
+    salary_max: job.salary_max,
+    salary_currency: job.salary_currency ?? null,
+    salary_period: job.salary_period ?? null,
+    description_is_snippet: job.description_is_snippet ?? false,
+    url: job.url,
+    stack: result.stack || stack,
+    score: result.score,
+    score_reason: result.reason,
+    score_is_fallback: result.score_is_fallback,
+    culture_fit: result.culture_fit,
+    interview_prep: result.interview_prep,
+    matched_skills: result.matched_skills,
+    missing_skills: result.missing_skills,
+    dealbreakers: result.dealbreakers,
+    status: 'pending',
+    source: job.source,
+    seniority: detectSeniority(job.title),
+    work_style: detectWorkStyle(job.description),
+    stack_overlap: calculateStackOverlap(stack, userSkills)
+  })
+  return id
 }
