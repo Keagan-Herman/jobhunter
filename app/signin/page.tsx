@@ -259,6 +259,10 @@ export default function SignInPage() {
         )}
 
         {error && <p role="alert" className="text-sm text-[#bc243c]">{error}</p>}
+
+        <p className="text-center text-xs text-ink-muted">
+          How JobHunter handles your data is on the <Link href="/privacy" className="underline hover:text-ink">privacy page</Link>.
+        </p>
       </div>
     </main>
   )
