@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     const { jobId, outcome, feedback, interviewRound } = await request.json()
 
     const job = await db.query.jobs.findFirst({
-        where: eq(jobs.id, jobId)
+        where: and(eq(jobs.id, jobId), eq(jobs.user_id, userId))
     });
 
     if (!job) return NextResponse.json({ error: 'Job not found' }, { status: 404 })
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
 
     await db.update(jobs)
       .set({ status: statusMap[outcome] || 'interviewing' })
-      .where(eq(jobs.id, jobId));
+      .where(and(eq(jobs.id, jobId), eq(jobs.user_id, userId)));
 
     const isPositive = outcome === 'offer'
     await updateLearnedSignals(

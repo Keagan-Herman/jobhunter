@@ -34,11 +34,11 @@ npx jest tests/lib/retry.test.ts
 ### AI Integration
 
 - All AI calls go through `lib/groq.ts` (Groq SDK, gpt-oss-120b).
-- API routes enforce "JSON-only, no markdown" in prompts, then sanitize with `.replace(/```json|```/g, '')` before `JSON.parse`.
+- Job scoring (`lib/scoring.ts`, shared by `/api/jobs` and `/api/rescore`) uses `generateJson` in `lib/groq.ts`, which asks Groq for strict JSON Schema output, then `normaliseScoreResult` in `lib/score-result.ts` clamps and cleans it. A failed or skipped score is saved as `score: null` with `score_is_fallback: true` and shown as "Not scored", never as a number. Other routes still ask for "JSON-only, no markdown" and sanitize with `.replace(/```json|```/g, '')` before `JSON.parse`.
 - `lib/retry.ts` (exponential backoff), `lib/timeout.ts` (~10 to 15s cap), `lib/cache.ts` (checks `jobs` table before API call).
 
 ## Fragile Areas
 
 - **`lib/db/index.ts` `initDb()`**: Raw SQL schema bootstrap, any new table must be added here manually.
-- **`lib/profile.ts`**: Keyword regex for seniority/work style detection, sensitive to wording changes.
+- **`lib/matching.ts`**: Per-skill regex patterns (word boundaries, case-sensitive for acronyms and everyday words like Go, HR, Lean) plus seniority/work style detection. Add a test in `tests/lib/profile.test.ts` for any new keyword, since plain substring matching gives false hits.
 - **Tests**: TESTING.md references mocking Supabase (pre-migration). Mock the Drizzle client (`lib/db/index.ts`) instead.

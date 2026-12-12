@@ -1,12 +1,13 @@
 import React from 'react'
 
-export function RadialScore({ score, size = 54 }: { score: number, size?: number }) {
+// score is null when the job has not been scored: the ring stays empty and shows a dash.
+export function RadialScore({ score, size = 54 }: { score: number | null, size?: number }) {
   const radius = (size - 10) / 2
   const circumference = 2 * Math.PI * radius
-  const offset = circumference - (score / 100) * circumference
+  const offset = circumference - ((score ?? 0) / 100) * circumference
 
   // Color logic based on score
-  const color = score >= 85 ? '#2b6777' : score >= 70 ? '#c5a059' : '#bc243c'
+  const color = score === null ? '#8a8a80' : score >= 85 ? '#2b6777' : score >= 70 ? '#c5a059' : '#bc243c'
 
   return (
     <div className="relative flex items-center justify-center transition-transform duration-500 hover:scale-110" style={{ width: size, height: size }}>
@@ -36,7 +37,9 @@ export function RadialScore({ score, size = 54 }: { score: number, size?: number
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-[10px] font-mono font-bold" style={{ color }}>{score}%</span>
+        <span className="text-[10px] font-mono font-bold" style={{ color }} title={score === null ? 'Not scored yet' : undefined}>
+          {score === null ? '–' : `${score}%`}
+        </span>
       </div>
     </div>
   )

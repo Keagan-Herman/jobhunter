@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { coverLetters, coverLetterPatterns, jobs } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
 import { generateContent } from '@/lib/groq'
 import { NextResponse } from 'next/server'
 import { ensureLocalUser } from '@/lib/db/user';
@@ -12,20 +12,22 @@ export async function POST(request: Request) {
 
     const { coverLetterId, jobId, outcome } = await request.json()
 
+    // Only act on a cover letter that belongs to this visitor
+    const coverLetter = await db.query.coverLetters.findFirst({
+      where: and(eq(coverLetters.id, coverLetterId), eq(coverLetters.user_id, userId)),
+      columns: {
+        content: true
+      }
+    });
+    if (!coverLetter) return NextResponse.json({ error: 'Cover letter not found' }, { status: 404 })
+
     await db.update(coverLetters)
       .set({ outcome })
-      .where(eq(coverLetters.id, coverLetterId));
+      .where(and(eq(coverLetters.id, coverLetterId), eq(coverLetters.user_id, userId)));
 
     if (outcome === 'interviewed') {
-      const coverLetter = await db.query.coverLetters.findFirst({
-        where: eq(coverLetters.id, coverLetterId),
-        columns: {
-          content: true
-        }
-      });
-
       const job = await db.query.jobs.findFirst({
-        where: eq(jobs.id, jobId),
+        where: and(eq(jobs.id, jobId), eq(jobs.user_id, userId)),
         columns: {
           title: true,
           company: true

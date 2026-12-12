@@ -1,14 +1,16 @@
 import { db } from '@/lib/db';
 import { jobs } from '@/lib/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { generateContent } from '@/lib/groq'
 import { NextResponse } from 'next/server'
-import { getUserProfile, getUserFeedbackContext } from '@/lib/profile'
+import { getUserProfile, getUserFeedbackContext, getLearnedSignals } from '@/lib/profile'
+import { extractStack } from '@/lib/matching'
+import { scoreJob } from '@/lib/scoring'
 import { ensureLocalUser } from '@/lib/db/user';
 import { mapWithLimit } from '@/lib/concurrency'
 
 export const maxDuration = 60
 
+// Recalibrate: score jobs that a scan saved as "not scored", using the same scorer as a new scan.
 export async function POST() {
   try {
     const userId = await ensureLocalUser();
@@ -26,41 +28,47 @@ export async function POST() {
       return NextResponse.json({ message: 'No jobs need rescoring', rescored: 0 })
     }
 
-    const { profileText: profile } = await getUserProfile(userId)
+    const { profileText, profileData } = await getUserProfile(userId)
     const feedbackContext = await getUserFeedbackContext(userId)
+    const learnedSignals = await getLearnedSignals(userId)
+    const userSkills: string[] = profileData?.skills || []
     let rescoredCount = 0
 
     await mapWithLimit(jobsToRescore, 4, async (job) => {
-      try {
-        const prompt = `
-You are a job matching engine. Score how well this job fits the candidate.
+      const description = job.description || ''
+      const result = await scoreJob({
+        title: job.title,
+        description,
+        stack: job.stack?.length ? job.stack : extractStack(description),
+        profileText,
+        feedbackContext,
+        learnedSignals,
+        userSkills,
+        salaryMin: profileData?.salary_min || null,
+        jobSalaryMin: job.salary_min || null,
+        remoteOnly: profileData?.remote_only || false
+      })
 
-CANDIDATE:
-${profile}
-
-${feedbackContext}
-
-JOB:
-Title: ${job.title}
-Stack: ${(job.stack || []).join(', ')}
-Description: ${job.description?.slice(0, 1500)}
-
-Respond ONLY with valid JSON, no markdown:
-{"score": <0-100>, "reason": "<one sentence why>"}
-`
-        const text = await generateContent(prompt)
-        const clean = text.replace(/\`\`\`json|\`\`\`/g, '').trim()
-        const { score, reason } = JSON.parse(clean)
-
-        await db.update(jobs)
-          .set({ score, score_reason: reason, score_is_fallback: false })
-          .where(eq(jobs.id, job.id));
-
-        rescoredCount++
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err)
-        console.log(`RESCORE FAILED: ${job.title}, ${message.slice(0, 50)}`)
+      if (result.score_is_fallback) {
+        console.log(`RESCORE FAILED: ${job.title}`)
+        return
       }
+
+      await db.update(jobs)
+        .set({
+          score: result.score,
+          score_reason: result.reason,
+          score_is_fallback: false,
+          stack: result.stack,
+          culture_fit: result.culture_fit,
+          interview_prep: result.interview_prep,
+          matched_skills: result.matched_skills,
+          missing_skills: result.missing_skills,
+          dealbreakers: result.dealbreakers
+        })
+        .where(and(eq(jobs.id, job.id), eq(jobs.user_id, userId)));
+
+      rescoredCount++
     })
 
     return NextResponse.json({
