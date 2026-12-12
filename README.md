@@ -68,7 +68,7 @@ The SQLite database is created automatically at `data/jobhunter.sqlite` on first
 
 ### Accounts
 
-Sign-in uses [Better Auth](https://www.better-auth.com) with Google and GitHub (no passwords). Accounts are off until `BETTER_AUTH_SECRET` is set; without it the app works as before, with guest profiles only. Each sign-in button only appears once its two keys are set.
+Sign-in uses [Better Auth](https://www.better-auth.com) with Google, GitHub, and email and password. Accounts are off until `BETTER_AUTH_SECRET` is set; without it the app works as before, with guest profiles only. Google and GitHub buttons only appear once their two keys are set; email and password is on unless `EMAIL_PASSWORD=off`.
 
 ```env
 BETTER_AUTH_SECRET=     # at least 32 random characters: openssl rand -base64 32
@@ -84,6 +84,7 @@ GITHUB_CLIENT_SECRET=
 - Set `BETTER_AUTH_URL` so the redirect address matches what you registered. Vercel preview addresses change per deploy, so test sign-in on production or add the preview address as an extra redirect.
 - Guests can still use the app without an account. The first time someone signs in, the guest profile on that browser (jobs, scores, feedback, cover letters) moves into their account. Locally, the guest profile is `local-user`.
 - Signing in with Google and GitHub using the same verified email gives one account.
+- Email and password needs no email sending, so it works without a domain. The trade-off: there's no password reset and no check that the email belongs to the person (both need a sender on a domain). Because the email isn't checked, Better Auth won't join a later Google or GitHub sign-in with the same email onto a password account; that person is told to sign in the way they did before. Passwords must be at least 10 characters.
 - Email codes are built in too, but only switch on when `RESEND_FROM` is set, because they need a sender on a domain verified in Resend. With Resend's shared `onboarding@resend.dev` sender, codes would only reach your own Resend email.
 - The auth tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`, `auth_rate_limit`) are created by `initDb()`. A signed-in person's `profiles.id` is their `auth_user.id`.
 - The `@better-auth/expo` plugin is on, so the planned phone app can sign in against the same server (`APP_SCHEME`, default `jobhunter://`).
