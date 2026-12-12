@@ -54,6 +54,10 @@ export const jobs = sqliteTable('jobs', {
   follow_up_date: text('follow_up_date'),
   culture_fit: text('culture_fit'),
   interview_prep: text('interview_prep'),
+  // Filled by the AI scorer: which of the job's skills the candidate has, which they lack, and hard blockers
+  matched_skills: text('matched_skills', { mode: 'json' }).$type<string[]>(),
+  missing_skills: text('missing_skills', { mode: 'json' }).$type<string[]>(),
+  dealbreakers: text('dealbreakers', { mode: 'json' }).$type<string[]>(),
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
 });

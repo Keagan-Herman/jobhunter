@@ -2,6 +2,7 @@ import React from 'react'
 import { StatusBadge } from './Badges'
 import { RadialScore } from './RadialScore'
 import { Job } from '@/types'
+import { isUnscored } from '@/lib/score-result'
 
 function JobCardComponent({
   job,
@@ -20,8 +21,10 @@ function JobCardComponent({
 }) {
   const animationDelay = index < 10 ? `${index * 50}ms` : '0ms'
   const isNew = job.created_at ? (new Date().getTime() - new Date(job.created_at).getTime()) < 24 * 60 * 60 * 1000 : false
-  const matchStrength = job.score ? (job.score >= 85 ? 'EXCEPTIONAL' : job.score >= 70 ? 'STRONG' : job.score >= 50 ? 'COMPATIBLE' : 'POTENTIAL') : 'PENDING'
-  const matchColor = job.score ? (job.score >= 85 ? 'text-info' : job.score >= 70 ? 'text-accent-ink' : job.score >= 50 ? 'text-ink-secondary' : 'text-danger') : 'text-ink-muted'
+  // A failed or skipped AI call has no score. Show it as not scored rather than as a number.
+  const score = isUnscored(job) ? null : job.score
+  const matchStrength = score === null ? 'NOT SCORED' : score >= 85 ? 'EXCEPTIONAL' : score >= 70 ? 'STRONG' : score >= 50 ? 'COMPATIBLE' : 'POTENTIAL'
+  const matchColor = score === null ? 'text-ink-muted' : score >= 85 ? 'text-info' : score >= 70 ? 'text-accent-ink' : score >= 50 ? 'text-ink-secondary' : 'text-danger'
 
   return (
     <button
@@ -55,7 +58,7 @@ function JobCardComponent({
           </div>
         </div>
         <div className="shrink-0 flex flex-col items-center gap-2 transition-all duration-700 group-hover:scale-110 group-hover:rotate-3" aria-hidden="true">
-          <RadialScore score={job.score || 0} size={compact ? 48 : 64} />
+          <RadialScore score={score} size={compact ? 48 : 64} />
           <span className={`text-[9px] font-mono font-bold tracking-[2px] ${matchColor}`}>
             {matchStrength}
           </span>

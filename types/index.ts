@@ -49,4 +49,7 @@ export type Job = {
     cover_letter_id?: string
     culture_fit?: string
     interview_prep?: string
+    matched_skills?: string[] | null
+    missing_skills?: string[] | null
+    dealbreakers?: string[] | null
 }

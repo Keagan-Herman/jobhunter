@@ -1,21 +1,14 @@
 import { db } from '@/lib/db';
 import { jobs, profiles, scanLogs } from '@/lib/db/schema';
 import { eq, and, inArray } from 'drizzle-orm';
-import { generateContent } from '@/lib/groq'
 import { NextResponse } from 'next/server'
 import { scoreCache } from '@/lib/cache'
 import { withTimeout } from '@/lib/timeout'
 import { ensureLocalUser } from '@/lib/db/user';
-import {
-  getUserProfile,
-  getUserFeedbackContext,
-  getLearnedSignals,
-  detectSeniority,
-  detectWorkStyle,
-  calculateStackOverlap,
-  extractStack,
-  getCountryName
-} from '@/lib/profile'
+import { getUserProfile, getUserFeedbackContext, getLearnedSignals } from '@/lib/profile'
+import { detectSeniority, detectWorkStyle, calculateStackOverlap, extractStack, getCountryName } from '@/lib/matching'
+import { scoreJob, STORED_DESCRIPTION_CHARS, type ScoreResult } from '@/lib/scoring'
+import { notScored } from '@/lib/score-result'
 import { mapWithLimit } from '@/lib/concurrency'
 import { v4 as uuidv4 } from 'uuid';
 
@@ -28,104 +21,6 @@ export const maxDuration = 60
 const MAX_SCORED_PER_SCAN = 12
 const SCORE_CONCURRENCY = 4
 const SCORE_DEADLINE_MS = 40_000
-
-interface ScoreResult {
-  score: number
-  reason: string
-  stack: string[]
-  score_is_fallback: boolean
-  culture_fit?: string
-  interview_prep?: string
-}
-
-async function scoreJob(
-  title: string,
-  description: string,
-  stack: string[],
-  profile: string,
-  feedbackContext: string,
-  learnedSignals: string,
-  userSkills: string[],
-  salaryMin: number | null,
-  jobSalaryMin: number | null,
-  remoteOnly: boolean
-): Promise<ScoreResult> {
-  try {
-    const seniority = detectSeniority(title)
-    const workStyle = detectWorkStyle(description)
-    const stackOverlap = calculateStackOverlap(stack, userSkills)
-
-    // Pre-filter obvious mismatches before hitting AI
-    if (remoteOnly && workStyle === 'on-site') {
-      return { score: 20, reason: 'On-site only, conflicts with remote preference', stack, score_is_fallback: false }
-    }
-    if (salaryMin && jobSalaryMin && jobSalaryMin < salaryMin * 0.8) {
-      return { score: 25, reason: 'Salary below minimum preference', stack, score_is_fallback: false }
-    }
-
-    const prompt = `
-You are a world-class technical recruiter and career coach. Your task is to analyze a job listing against a candidate's profile with extreme precision.
-
-CANDIDATE CONTEXT:
-${profile}
-
-${feedbackContext}
-
-${learnedSignals}
-
-JOB METADATA:
-Title: ${title}
-Detected Seniority: ${seniority}
-Detected Work Style: ${workStyle}
-Detected Stack: ${stack.join(', ')}
-Calculated Stack Overlap: ${stackOverlap}%
-Salary Context: ${jobSalaryMin ? `R${jobSalaryMin.toLocaleString()}` : 'Not specified'}
-Full Description (excerpt): ${description?.slice(0, 1200)}
-
-SCORING CALIBRATION:
-- 95-100: "Dream Job" - Matches all skills, preferences, and seniority perfectly.
-- 85-94: "Strong Fit" - Excellent stack match, right seniority, maybe minor preference gap.
-- 70-84: "Good Fit" - Solid match, but requires some learning or minor compromise.
-- 50-69: "Fair Fit" - Transferable skills present, but significant gaps in stack or seniority.
-- < 50: "Poor Fit" - Mismatched seniority, field, or core technology.
-
-CORE OBJECTIVES:
-1. Be brutally honest. If the stack overlap is low (${stackOverlap}%), the score MUST reflect that.
-2. Use "PAST BEHAVIOUR" and "LEARNED SIGNALS" to calibrate the score up or down.
-3. Culture Fit: Analyze the *vibe* of the description (e.g., startup-grind, corporate-stability, engineering-excellence).
-4. Interview Prep: Provide exactly 2 highly specific, technical, and high-leverage bullet points. No generic advice.
-
-OUTPUT FORMAT (Strict JSON, no markdown, no prose):
-{
-  "score": number,
-  "reason": "One punchy, sophisticated sentence explaining the score.",
-  "stack": ["refined", "tech", "stack", "list"],
-  "culture_fit": "A deep 1-2 sentence insight into company culture and fit.",
-  "interview_prep": "Point 1\\nPoint 2"
-}
-`
-    const text = await generateContent(prompt)
-    const clean = text.replace(/```json|```/g, '').trim()
-    const result = JSON.parse(clean)
-    return {
-        score: result.score,
-        reason: result.reason,
-        stack: result.stack || stack,
-        culture_fit: result.culture_fit,
-        interview_prep: result.interview_prep,
-        score_is_fallback: false
-    }
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err)
-    console.log('GROQ ERROR:', message.slice(0, 80))
-    return {
-      score: 50,
-      reason: 'Scoring unavailable, saved for manual review',
-      stack: stack,
-      score_is_fallback: true
-    }
-  }
-}
 
 interface AdzunaJob {
   id: string
@@ -309,21 +204,21 @@ export async function GET() {
 
       // Past the deadline, save as an unscored fallback so Recalibrate can pick it up later
       if (Date.now() > deadline) {
-        return { score: 50, reason: 'Scoring skipped, run Recalibrate to score this one', stack, score_is_fallback: true }
+        return notScored('Scoring skipped, run Recalibrate to score this one', stack)
       }
 
-      return scoreJob(
-        job.title,
-        job.description || '',
+      return scoreJob({
+        title: job.title,
+        description: job.description || '',
         stack,
         profileText,
         feedbackContext,
         learnedSignals,
         userSkills,
         salaryMin,
-        job.salary_min || null,
+        jobSalaryMin: job.salary_min || null,
         remoteOnly
-      )
+      })
     })
 
     for (const [index, { job, stack }] of candidates.entries()) {
@@ -331,7 +226,7 @@ export async function GET() {
       const company = job.company?.display_name || 'Unknown'
       const description = job.description || ''
 
-      const { score, reason, score_is_fallback, stack: aiStack, culture_fit, interview_prep } = scoreResults[index]
+      const { score, reason, score_is_fallback, stack: aiStack, culture_fit, interview_prep, matched_skills, missing_skills, dealbreakers } = scoreResults[index]
 
       await db.insert(jobs).values({
         id: uuidv4(),
@@ -340,7 +235,7 @@ export async function GET() {
         title: job.title,
         company,
         location: job.location?.display_name || 'Unknown',
-        description: description.slice(0, 1500),
+        description: description.slice(0, STORED_DESCRIPTION_CHARS),
         salary_min: job.salary_min || null,
         salary_max: job.salary_max || null,
         url: job.redirect_url,
@@ -350,6 +245,9 @@ export async function GET() {
         score_is_fallback: score_is_fallback || false,
         culture_fit,
         interview_prep,
+        matched_skills,
+        missing_skills,
+        dealbreakers,
         status: 'pending',
         source: job.source || 'adzuna',
         seniority: detectSeniority(job.title),

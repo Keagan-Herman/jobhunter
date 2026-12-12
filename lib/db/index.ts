@@ -77,6 +77,9 @@ const SCHEMA_STATEMENTS = `
       follow_up_date TEXT,
       culture_fit TEXT,
       interview_prep TEXT,
+      matched_skills TEXT,
+      missing_skills TEXT,
+      dealbreakers TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(user_id, external_id)
@@ -148,8 +151,23 @@ const SCHEMA_STATEMENTS = `
 // Runs once per server instance. A failed attempt is not cached so the next request retries.
 let ready: Promise<unknown> | undefined;
 
+// There is no migration tool, so columns added after a database was created (for example the hosted
+// Turso database) are added here. Each step is safe to run on every cold start.
+const ADDED_JOB_COLUMNS = ['matched_skills', 'missing_skills', 'dealbreakers'];
+
+async function upgradeExistingTables(): Promise<void> {
+  const info = await client.execute('PRAGMA table_info(jobs)');
+  const existing = new Set(info.rows.map(row => String(row.name)));
+  const missing = ADDED_JOB_COLUMNS.filter(column => !existing.has(column));
+  for (const column of missing) {
+    await client.execute(`ALTER TABLE jobs ADD COLUMN ${column} TEXT`);
+  }
+  // Failed scores used to be saved as 50, which looked like a real "fair fit". They are now "not scored".
+  await client.execute('UPDATE jobs SET score = NULL WHERE score_is_fallback = 1 AND score IS NOT NULL');
+}
+
 export async function initDb(): Promise<void> {
-  ready ??= client.batch(SCHEMA_STATEMENTS, 'write').catch(err => {
+  ready ??= client.batch(SCHEMA_STATEMENTS, 'write').then(upgradeExistingTables).catch(err => {
     ready = undefined;
     throw err;
   });
