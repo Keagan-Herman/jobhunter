@@ -72,6 +72,10 @@ export default function LandingPage() {
             ? 'As a guest, your data stays on this browser for 30 days. Sign in with your email to keep it and use it on any device.'
             : 'Your data stays on this browser for 30 days.'}
         </p>
+
+        <p className="text-center text-xs">
+          <Link href="/privacy" className="text-ink-muted underline hover:text-ink">Privacy</Link>
+        </p>
       </main>
     </div>
   )

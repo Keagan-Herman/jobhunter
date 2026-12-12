@@ -81,6 +81,7 @@ GITHUB_CLIENT_SECRET=
 
 - **Google:** in Google Cloud Console, create an OAuth client of type "Web application" (set up the consent screen first, as External). Add `<BETTER_AUTH_URL>/api/auth/callback/google` as an authorised redirect URI.
 - **GitHub:** in GitHub, Settings > Developer settings > OAuth Apps > New OAuth App. Set the homepage to `BETTER_AUTH_URL` and the callback URL to `<BETTER_AUTH_URL>/api/auth/callback/github`.
+- Google asks for a privacy policy link before you can publish the sign-in screen. Use `<BETTER_AUTH_URL>/privacy`, and set `PRIVACY_CONTACT_EMAIL` to the address people should write to about their data. The page is a plain-language draft for POPIA, not legal advice.
 - Set `BETTER_AUTH_URL` so the redirect address matches what you registered. Vercel preview addresses change per deploy, so test sign-in on production or add the preview address as an extra redirect.
 - Guests can still use the app without an account. The first time someone signs in, the guest profile on that browser (jobs, scores, feedback, cover letters) moves into their account. Locally, the guest profile is `local-user`.
 - Signing in with Google and GitHub using the same verified email gives one account.
