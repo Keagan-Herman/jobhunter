@@ -35,10 +35,13 @@ npx jest tests/lib/retry.test.ts
 
 - All AI calls go through `lib/groq.ts` (Groq SDK, gpt-oss-120b).
 - Job scoring (`lib/scoring.ts`, shared by `/api/jobs` and `/api/rescore`) uses `generateJson` in `lib/groq.ts`, which asks Groq for strict JSON Schema output, then `normaliseScoreResult` in `lib/score-result.ts` clamps and cleans it. A failed or skipped score is saved as `score: null` with `score_is_fallback: true` and shown as "Not scored", never as a number. Other routes still ask for "JSON-only, no markdown" and sanitize with `.replace(/```json|```/g, '')` before `JSON.parse`.
+- Scanning lives in `lib/scan.ts` (`runScan`), shared by `/api/jobs` (Scan button, 30 minute cooldown) and `/api/cron/daily` (no cooldown). Sources are in `lib/sources/` (Adzuna, JSearch, Greenhouse and Lever career boards from `profiles.career_boards`); `lib/dedupe.ts` drops the same role found twice by company, title and city.
+- Email: `lib/digest.ts` sends the top new matches through Resend, only to addresses in `DIGEST_EMAILS`. The email HTML is built and escaped in `lib/digest-email.ts`. `/api/notify` and `/api/cron/daily` check `CRON_SECRET` via `lib/cron-auth.ts`.
 - `lib/retry.ts` (exponential backoff), `lib/timeout.ts` (~10 to 15s cap), `lib/cache.ts` (checks `jobs` table before API call).
 
 ## Fragile Areas
 
-- **`lib/db/index.ts` `initDb()`**: Raw SQL schema bootstrap, any new table must be added here manually.
+- **`lib/db/index.ts` `initDb()`**: Raw SQL schema bootstrap, any new table must be added here manually. New columns on existing tables go in `ADDED_COLUMNS`, which adds them with `ALTER TABLE` on start-up.
+- **`created_at` timestamps** are SQLite `CURRENT_TIMESTAMP` (`YYYY-MM-DD HH:MM:SS`, UTC). Compare them with `sqliteTimestamp()` from `lib/digest-email.ts`, not an ISO string.
 - **`lib/matching.ts`**: Per-skill regex patterns (word boundaries, case-sensitive for acronyms and everyday words like Go, HR, Lean) plus seniority/work style detection. Add a test in `tests/lib/profile.test.ts` for any new keyword, since plain substring matching gives false hits.
 - **Tests**: TESTING.md references mocking Supabase (pre-migration). Mock the Drizzle client (`lib/db/index.ts`) instead.

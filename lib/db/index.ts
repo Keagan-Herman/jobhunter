@@ -45,6 +45,7 @@ const SCHEMA_STATEMENTS = `
       email_notifications INTEGER DEFAULT 1,
       last_notified_at TEXT,
       last_scan_at TEXT,
+      career_boards TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
@@ -153,14 +154,18 @@ let ready: Promise<unknown> | undefined;
 
 // There is no migration tool, so columns added after a database was created (for example the hosted
 // Turso database) are added here. Each step is safe to run on every cold start.
-const ADDED_JOB_COLUMNS = ['matched_skills', 'missing_skills', 'dealbreakers'];
+const ADDED_COLUMNS: Record<string, string[]> = {
+  jobs: ['matched_skills', 'missing_skills', 'dealbreakers'],
+  profiles: ['career_boards'],
+};
 
 async function upgradeExistingTables(): Promise<void> {
-  const info = await client.execute('PRAGMA table_info(jobs)');
-  const existing = new Set(info.rows.map(row => String(row.name)));
-  const missing = ADDED_JOB_COLUMNS.filter(column => !existing.has(column));
-  for (const column of missing) {
-    await client.execute(`ALTER TABLE jobs ADD COLUMN ${column} TEXT`);
+  for (const [table, columns] of Object.entries(ADDED_COLUMNS)) {
+    const info = await client.execute(`PRAGMA table_info(${table})`);
+    const existing = new Set(info.rows.map(row => String(row.name)));
+    for (const column of columns.filter(c => !existing.has(c))) {
+      await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+    }
   }
   // Failed scores used to be saved as 50, which looked like a real "fair fit". They are now "not scored".
   await client.execute('UPDATE jobs SET score = NULL WHERE score_is_fallback = 1 AND score IS NOT NULL');
