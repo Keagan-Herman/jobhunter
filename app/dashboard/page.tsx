@@ -10,6 +10,8 @@ import { List } from 'react-window'
 import { DetailPanel } from '@/components/dashboard/DetailPanel'
 import { SkipModal } from '@/components/dashboard/SkipModal'
 import { Notification, NotificationType } from '@/components/dashboard/Notification'
+import { AccountButton } from '@/components/account/AccountButton'
+import { trackEvent } from '@/lib/analytics'
 
 import { Job, Profile } from '@/types'
 import { AllJobsResponse, ScanResponse, RescoreResponse, ProfileResponse } from '@/types/api'
@@ -151,6 +153,7 @@ export default function DashboardPage() {
             const res = await fetch('/api/jobs', { signal: AbortSignal.timeout(70_000) })
             const data = await res.json() as ScanResponse
             if (res.ok && data.success) {
+                trackEvent('scan_completed', { saved: data.saved })
                 const more = data.deferred ? `, ${data.deferred} more will be scored on the next scan` : ''
                 setNotification({
                     message: `Found ${data.found} jobs, saved ${data.saved} new${more}`,
@@ -238,6 +241,7 @@ export default function DashboardPage() {
                 body: JSON.stringify({ jobId, action: status === 'skipped' ? 'skipped' : 'applied', reason })
             })
             if (!res.ok) throw new Error('Failed to update status')
+            if (status === 'applied') trackEvent('job_applied')
         } catch (err) {
             setNotification({
                 message: err instanceof Error ? err.message : 'Failed to update status',
@@ -375,6 +379,8 @@ export default function DashboardPage() {
                         <div className="h-8 w-px bg-line hidden sm:block" />
 
                         <button onClick={() => router.push('/profile')} className="px-6 py-3 rounded-sm bg-surface-3 border border-line-strong text-ink-secondary font-mono text-[11px] font-bold tracking-[1px] hover:bg-line transition-all active:scale-95">Settings</button>
+
+                        <AccountButton />
                     </div>
                 </header>
 

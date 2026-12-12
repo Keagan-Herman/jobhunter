@@ -1,100 +1,78 @@
-'use client'
+import Link from 'next/link'
+import { authEnabled } from '@/lib/auth-enabled'
 
-import { useRouter } from 'next/navigation'
-import { useEffect, useState } from 'react'
+// Read the setting on each request rather than freezing it at build time.
+export const dynamic = 'force-dynamic'
 
-export default function SplashPage() {
-  const router = useRouter()
-  const [mounted, setMounted] = useState(false)
+// Rendered on the server so link previews and search engines see the pitch, not an empty page.
+const FEATURES = [
+  {
+    title: 'Scores that explain themselves',
+    desc: 'Every job is scored against your CV with the skills you match, the ones you are missing and any dealbreakers. Jobs it could not score say so instead of guessing.',
+  },
+  {
+    title: 'One list, no repeats',
+    desc: 'Listings from Adzuna, JSearch and the Greenhouse and Lever career pages you choose, with the same role from two sites shown once.',
+  },
+  {
+    title: 'Track every application',
+    desc: 'Applied, interviewing or skipped, with follow-up dates, notes and a cover letter drafted for each role.',
+  },
+]
 
-  useEffect(() => {
-    const timer = setTimeout(() => setMounted(true), 0)
-    return () => clearTimeout(timer)
-  }, [])
-
-  if (!mounted) {
-    return <div className="min-h-screen bg-surface-2" />
-  }
+export default function LandingPage() {
+  const accounts = authEnabled()
 
   return (
     <div className="min-h-screen bg-surface-2 text-ink font-sans relative overflow-hidden flex flex-col items-center justify-center px-6">
-      {/* Swiss Grid & Klimt Organic Elements */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
+      <div className="absolute inset-0 z-0 pointer-events-none" aria-hidden="true">
         <div className="absolute inset-0 grid-overlay opacity-50" />
-
-        {/* Klimt-inspired organic shapes */}
         <div className="absolute top-[-5%] left-[-10%] w-[50%] h-[50%] rounded-full bg-[#c5a059]/5 blur-[80px] animate-organic" />
         <div className="absolute bottom-[-10%] right-[-5%] w-[45%] h-[45%] rounded-full bg-[#2b6777]/5 blur-[100px] animate-organic" style={{ animationDelay: '3s' }} />
-
-        {/* Decorative Klimt Blobs */}
-        <div className="absolute top-[20%] right-[15%] w-12 h-12 bg-[#c5a059]/20 rounded-full animate-float mix-blend-multiply" />
-        <div className="absolute bottom-[25%] left-[10%] w-8 h-8 bg-[#bc243c]/10 rounded-full animate-float" style={{ animationDelay: '5s' }} />
       </div>
 
-      <div className="relative z-10 max-w-5xl w-full text-center space-y-16 md:space-y-24">
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-          <div className="inline-block px-4 py-1 rounded-sm matte-surface border-line-strong mb-4">
-             <span className="text-[10px] text-ink-secondary font-mono font-bold tracking-[3px] uppercase">Job Search & Application Platform</span>
-          </div>
-
-          <h1 className="font-syne text-5xl sm:text-7xl md:text-9xl font-bold tracking-tight text-ink leading-none">
+      <main className="relative z-10 max-w-5xl w-full py-16 space-y-16">
+        <div className="space-y-6 text-center animate-in fade-in slide-in-from-bottom-4 duration-1000">
+          <h1 className="font-syne text-5xl sm:text-7xl font-bold tracking-tight text-ink leading-none">
             Job<span className="text-accent-ink italic">Hunter</span>
           </h1>
-
-          <div className="flex items-center justify-center gap-4">
-            <div className="h-px w-12 bg-[#c5a059]" />
-            <p className="font-mono text-[10px] md:text-xs text-ink-secondary tracking-[4px] uppercase font-bold">
-              Intelligent Career Management
-            </p>
-            <div className="h-px w-12 bg-[#c5a059]" />
-          </div>
+          <p className="font-syne text-2xl sm:text-3xl font-bold text-ink max-w-3xl mx-auto leading-snug">
+            Developer jobs in South Africa, scored against your CV.
+          </p>
+          <p className="text-base text-ink-secondary max-w-2xl mx-auto leading-relaxed">
+            Upload your CV once. JobHunter finds matching roles, tells you why each one fits and what you&apos;re missing, and keeps track of where you&apos;ve applied.
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-12 py-8 md:py-12 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-300">
-          {[
-            { title: 'Job Discovery', desc: 'Aggregate and filter listings from global sources with precision.' },
-            { title: 'Match Analysis', desc: 'Objective scoring of roles based on your skills and experience.' },
-            { title: 'Application Assistance', desc: 'Generate professionally tailored documents for your job search.' }
-          ].map((feature, i) => (
-            <div key={i} className="group p-10 text-left tactile-pop bg-surface-1/50 border border-line hover:border-[#c5a059]/30 transition-all duration-700">
-              <div className="w-10 h-1 bg-[#c5a059]/20 mb-8 group-hover:w-full transition-all duration-700" />
-              <h3 className="font-syne text-xl font-bold text-ink mb-4">{feature.title}</h3>
-              <p className="text-sm text-ink-secondary leading-relaxed font-sans">{feature.desc}</p>
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+          <Link href="/onboarding"
+                className="px-10 py-4 bg-ink text-ink-inverse rounded-sm font-mono text-xs font-bold tracking-[3px] uppercase transition-all hover:bg-[#c5a059] active:scale-95 shadow-2xl">
+            Try it without an account
+          </Link>
+          {accounts && (
+            <Link href="/signin"
+                  className="px-10 py-4 border border-line-strong bg-surface-1 rounded-sm font-mono text-xs font-bold tracking-[3px] uppercase text-ink-secondary hover:bg-surface-3 transition-all">
+              Sign in
+            </Link>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          {FEATURES.map(feature => (
+            <div key={feature.title} className="p-8 text-left bg-surface-1/50 border border-line">
+              <div className="w-10 h-1 bg-[#c5a059]/40 mb-6" />
+              <h2 className="font-syne text-lg font-bold text-ink mb-3">{feature.title}</h2>
+              <p className="text-sm text-ink-secondary leading-relaxed">{feature.desc}</p>
             </div>
           ))}
         </div>
 
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-500">
-          <button
-            onClick={() => router.push('/onboarding')}
-            className="group relative px-12 py-5 bg-ink text-ink-inverse rounded-sm font-mono text-xs font-bold tracking-[4px] uppercase overflow-hidden transition-all hover:bg-[#c5a059] active:scale-95 shadow-2xl"
-          >
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:animate-shimmer-light" />
-            Get Started
-          </button>
-
-          <div className="flex flex-wrap items-center justify-center gap-8 text-ink-secondary font-mono text-[10px] tracking-[2px] uppercase">
-             <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-[#c5a059]" />
-                SQLite Local Storage
-             </div>
-             <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-[#bc243c]" />
-                LLM-Powered Analysis
-             </div>
-             <div className="flex items-center gap-3">
-                <div className="w-2 h-2 bg-[#2b6777]" />
-                Privacy First
-             </div>
-          </div>
-        </div>
-      </div>
-
-      <footer className="py-12 md:absolute md:bottom-8 left-0 right-0 text-center animate-in fade-in duration-1000 delay-700">
-         <p className="text-[10px] font-mono text-ink-muted tracking-widest uppercase px-6">
-            Your career, your terms.
-         </p>
-      </footer>
+        <p className="text-center text-xs text-ink-muted max-w-xl mx-auto">
+          {accounts
+            ? 'As a guest, your data stays on this browser for 30 days. Sign in with your email to keep it and use it on any device.'
+            : 'Your data stays on this browser for 30 days.'}
+        </p>
+      </main>
     </div>
   )
 }

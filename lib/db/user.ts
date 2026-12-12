@@ -1,25 +1,50 @@
 import { randomUUID } from 'crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { db, initDb } from './index';
-import { profiles } from './schema';
+import {
+  profiles, jobs, jobFeedback, coverLetters, coverLetterPatterns, learnedSignals, interviewOutcomes
+} from './schema';
 import { eq } from 'drizzle-orm';
+import { authEnabled, getAuth } from '@/lib/auth';
 
 export const LOCAL_USER_ID = 'local-user';
 
 const VISITOR_COOKIE = 'jh_visitor';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Hosted demo: each browser gets its own profile via a cookie so visitors never see each other's data.
-// Local use keeps the single fixed user.
-async function resolveUserId(): Promise<string> {
-  if (!process.env.VERCEL) return LOCAL_USER_ID;
+export interface SignedInAccount {
+  id: string;
+  email: string;
+}
 
-  const jar = await cookies();
-  const existing = jar.get(VISITOR_COOKIE)?.value;
-  if (existing && UUID_PATTERN.test(existing)) return existing;
+// The signed-in account, or null for a guest (or when accounts are off).
+export async function getSignedInAccount(): Promise<SignedInAccount | null> {
+  if (!authEnabled()) return null;
+  try {
+    const session = await getAuth().api.getSession({ headers: await headers() });
+    return session ? { id: session.user.id, email: session.user.email } : null;
+  } catch (err) {
+    // A broken session must not lock anyone out of the app: treat it as signed out.
+    console.error('Session check failed:', err);
+    return null;
+  }
+}
+
+// The guest profile this browser already has, without creating one.
+async function existingGuestId(): Promise<string | null> {
+  if (!process.env.VERCEL) return LOCAL_USER_ID;
+  const value = (await cookies()).get(VISITOR_COOKIE)?.value;
+  return value && UUID_PATTERN.test(value) ? value : null;
+}
+
+// Guests: on the hosted app each browser gets its own profile via a cookie so visitors never see each
+// other's data. Local use keeps the single fixed user.
+async function resolveGuestId(): Promise<string> {
+  const existing = await existingGuestId();
+  if (existing) return existing;
 
   const id = randomUUID();
-  jar.set(VISITOR_COOKIE, id, {
+  (await cookies()).set(VISITOR_COOKIE, id, {
     httpOnly: true,
     sameSite: 'lax',
     secure: true,
@@ -27,6 +52,56 @@ async function resolveUserId(): Promise<string> {
     maxAge: 60 * 60 * 24 * 30,
   });
   return id;
+}
+
+// First sign-in: the account takes over this browser's guest profile, so jobs, scores, feedback and
+// cover letters carry over. An account that already has a profile is left as it is, so signing in on a
+// shared browser never mixes two people's data. Safe to run twice at once: every step is idempotent.
+export async function claimGuestProfile(account: SignedInAccount, guestId: string | null): Promise<void> {
+  const existing = await db.query.profiles.findFirst({ where: eq(profiles.id, account.id) });
+  if (existing) return;
+
+  const guest = guestId ? await db.query.profiles.findFirst({ where: eq(profiles.id, guestId) }) : undefined;
+  if (!guest || !guestId) {
+    await db.insert(profiles).values({
+      id: account.id,
+      email: account.email,
+      full_name: '',
+      job_title: '',
+      skills: [],
+      search_terms: [],
+    }).onConflictDoNothing();
+    return;
+  }
+
+  await db.batch([
+    db.insert(profiles).values({ ...guest, id: account.id, email: account.email }).onConflictDoNothing(),
+    // Every table with a user_id column. Add new ones here too.
+    db.update(jobs).set({ user_id: account.id }).where(eq(jobs.user_id, guestId)),
+    db.update(jobFeedback).set({ user_id: account.id }).where(eq(jobFeedback.user_id, guestId)),
+    db.update(coverLetters).set({ user_id: account.id }).where(eq(coverLetters.user_id, guestId)),
+    db.update(coverLetterPatterns).set({ user_id: account.id }).where(eq(coverLetterPatterns.user_id, guestId)),
+    db.update(learnedSignals).set({ user_id: account.id }).where(eq(learnedSignals.user_id, guestId)),
+    db.update(interviewOutcomes).set({ user_id: account.id }).where(eq(interviewOutcomes.user_id, guestId)),
+    db.delete(profiles).where(eq(profiles.id, guestId)),
+  ]);
+}
+
+async function resolveUserId(): Promise<string> {
+  const account = await getSignedInAccount();
+  if (!account) return resolveGuestId();
+
+  const guestId = await existingGuestId();
+  await claimGuestProfile(account, guestId);
+  if (guestId && guestId !== LOCAL_USER_ID) {
+    try {
+      // The guest profile now belongs to the account; signing out starts a fresh guest.
+      (await cookies()).delete(VISITOR_COOKIE);
+    } catch {
+      // Cookies can't change while a page renders; the stale cookie then points at nothing.
+    }
+  }
+  return account.id;
 }
 
 export async function ensureLocalUser() {
@@ -43,7 +118,7 @@ export async function ensureLocalUser() {
     if (!existing) {
       await db.insert(profiles).values({
         id: userId,
-        // No email for visitors so /api/notify never tries to mail them
+        // No email for guests so the daily email never tries to mail them
         email: userId === LOCAL_USER_ID ? 'local@user.com' : null,
         full_name: 'Local User',
         job_title: '',

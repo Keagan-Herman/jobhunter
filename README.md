@@ -63,12 +63,38 @@ npm run dev
 
 The SQLite database is created automatically at `data/jobhunter.sqlite` on first run.
 
+### Accounts
+
+Sign-in uses [Better Auth](https://www.better-auth.com) with Google and GitHub (no passwords). Accounts are off until `BETTER_AUTH_SECRET` is set; without it the app works as before, with guest profiles only. Each sign-in button only appears once its two keys are set.
+
+```env
+BETTER_AUTH_SECRET=     # at least 32 random characters: openssl rand -base64 32
+BETTER_AUTH_URL=        # the production address, e.g. https://jobhunter.vercel.app
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+```
+
+- **Google:** in Google Cloud Console, create an OAuth client of type "Web application" (set up the consent screen first, as External). Add `<BETTER_AUTH_URL>/api/auth/callback/google` as an authorised redirect URI.
+- **GitHub:** in GitHub, Settings > Developer settings > OAuth Apps > New OAuth App. Set the homepage to `BETTER_AUTH_URL` and the callback URL to `<BETTER_AUTH_URL>/api/auth/callback/github`.
+- Set `BETTER_AUTH_URL` so the redirect address matches what you registered. Vercel preview addresses change per deploy, so test sign-in on production or add the preview address as an extra redirect.
+- Guests can still use the app without an account. The first time someone signs in, the guest profile on that browser (jobs, scores, feedback, cover letters) moves into their account. Locally, the guest profile is `local-user`.
+- Signing in with Google and GitHub using the same verified email gives one account.
+- Email codes are built in too, but only switch on when `RESEND_FROM` is set, because they need a sender on a domain verified in Resend. With Resend's shared `onboarding@resend.dev` sender, codes would only reach your own Resend email.
+- The auth tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`, `auth_rate_limit`) are created by `initDb()`. A signed-in person's `profiles.id` is their `auth_user.id`.
+- The `@better-auth/expo` plugin is on, so the planned phone app can sign in against the same server (`APP_SCHEME`, default `jobhunter://`).
+
+### Analytics
+
+`<Analytics />` from `@vercel/analytics` records page views, plus three events: `signed_in`, `scan_completed` and `job_applied`. Turn on Web Analytics for the project in Vercel to see them.
+
 ### Daily shortlist
 
 `vercel.json` runs `/api/cron/daily` at 04:00 UTC (06:00 in South Africa). For each profile with an email and Email Updates on, it scans and then emails the top 5 new matches scored 60 or more.
 
 - `CRON_SECRET` must be set; Vercel sends it as a Bearer token. Without it the route refuses every call.
-- Only addresses listed in `DIGEST_EMAILS` (comma separated) are scanned and emailed. Until JobHunter has logins, this stops demo visitors from sending mail to any address.
+- Only addresses listed in `DIGEST_EMAILS` (comma separated) are scanned and emailed. This keeps the daily scan's AI and email costs to the people you choose.
 - `RESEND_FROM` must use a domain verified in Resend. Without it, mail comes from `onboarding@resend.dev`, which Resend only delivers to the email on your own Resend account.
 - On Vercel Hobby a cron runs once a day and a function stops after 60 seconds, so each run serves one or two people, oldest scan first.
 - Add company career pages in your profile, one per line: `greenhouse:company`, `lever:company`, or the board's link.
@@ -77,7 +103,7 @@ The SQLite database is created automatically at `data/jobhunter.sqlite` on first
 
 The Vercel deployment is a portfolio demo, not a multi-user product.
 
-- Each visitor gets a private profile through an httpOnly cookie, so nobody sees anyone else's jobs. There is no login, and data may be reset.
+- Each guest gets a private profile through an httpOnly cookie that lasts 30 days, so nobody sees anyone else's jobs. Signing in keeps the data for good and makes it available on any device.
 - Vercel instances have a private, read-only filesystem, so the demo stores data in Turso (hosted SQLite) via `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without them it falls back to a per-instance temp file that loses data between requests.
 - All visitors share one Groq key. A scan scores at most 12 jobs (best stack match first), and the rest are scored on the next scan. Heavy use can hit Groq rate limits, and Recalibrate rescores anything left unscored.
 
