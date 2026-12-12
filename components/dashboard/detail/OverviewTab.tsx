@@ -18,6 +18,8 @@ export function OverviewTab({
     : job.stack?.filter(s => !userSkills.some(us => us.toLowerCase() === s.toLowerCase())) || []
   const dealbreakers = job.dealbreakers || []
   const unscored = isUnscored(job)
+  // Adzuna only gives a short snippet; older jobs saved before the flag existed are inferred from the source
+  const fromSnippet = job.description_is_snippet ?? job.source === 'adzuna'
 
   return (
     <div className="space-y-12 animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-forwards">
@@ -106,6 +108,12 @@ export function OverviewTab({
           <p className="text-[24px] text-ink leading-relaxed font-syne font-bold italic relative z-10 tracking-tight">
             &quot;{job.score_reason}&quot;
           </p>
+
+          {fromSnippet && !unscored && (
+            <p className="text-[13px] font-sans text-ink-muted relative z-10">
+              Scored from a short snippet of the listing, so treat it as a rough guide and check the full post.
+            </p>
+          )}
 
           <div className="pt-6 flex items-center gap-4 relative z-10">
               <div className="h-px w-10 bg-[#c5a059]" />

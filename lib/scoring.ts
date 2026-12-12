@@ -1,12 +1,16 @@
 import { generateJson } from '@/lib/groq'
 import { detectSeniority, detectWorkStyle, calculateStackOverlap } from '@/lib/matching'
 import { normaliseScoreResult, notScored, SCORE_SCHEMA, type ScoreResult } from '@/lib/score-result'
+import { focusDescription, fenceUntrusted, UNTRUSTED_NOTE } from '@/lib/job-text'
+import { formatSalary, salaryBelowMinimum, type SalaryPeriod } from '@/lib/salary'
 
 export type { ScoreResult } from '@/lib/score-result'
 
-// How much of a description is stored and how much is sent to the model.
-export const STORED_DESCRIPTION_CHARS = 4000
-const PROMPT_DESCRIPTION_CHARS = 2000
+// How much of a description is stored and how much is sent to the model. The prompt keeps the
+// requirements and role sections first (see focusDescription), so the most useful text fits.
+// Groq allows ~8k tokens a minute per model, so the prompt stays well under 2k tokens of listing.
+export const STORED_DESCRIPTION_CHARS = 8000
+const PROMPT_DESCRIPTION_CHARS = 3500
 
 export interface ScoreInput {
   title: string
@@ -16,14 +20,27 @@ export interface ScoreInput {
   feedbackContext: string
   learnedSignals: string
   userSkills: string[]
+  // The candidate's minimum: annual, in salaryCurrency (their country's currency)
   salaryMin: number | null
+  salaryCurrency: string
   jobSalaryMin: number | null
+  jobSalaryMax?: number | null
+  jobSalaryCurrency?: string | null
+  jobSalaryPeriod?: SalaryPeriod | null
+  // The source only gave a short snippet, so requirements may be missing
+  descriptionIsSnippet?: boolean
   remoteOnly: boolean
 }
 
 // Shared by a new scan and by Recalibrate, so both score the same way.
 export async function scoreJob(input: ScoreInput): Promise<ScoreResult> {
-  const { title, description, stack, profileText, feedbackContext, learnedSignals, userSkills, salaryMin, jobSalaryMin, remoteOnly } = input
+  const { title, description, stack, profileText, feedbackContext, learnedSignals, userSkills, salaryMin, salaryCurrency, remoteOnly } = input
+  const jobSalary = {
+    min: input.jobSalaryMin ?? null,
+    max: input.jobSalaryMax ?? null,
+    currency: input.jobSalaryCurrency ?? null,
+    period: input.jobSalaryPeriod ?? null,
+  }
   try {
     const seniority = detectSeniority(title)
     const workStyle = detectWorkStyle(description)
@@ -36,7 +53,8 @@ export async function scoreJob(input: ScoreInput): Promise<ScoreResult> {
         matched_skills: [], missing_skills: [], dealbreakers: ['On-site only, you asked for remote']
       }
     }
-    if (salaryMin && jobSalaryMin && jobSalaryMin < salaryMin * 0.8) {
+    // Only when the job's salary is in the same currency and has a known period; otherwise the AI weighs it
+    if (salaryBelowMinimum(jobSalary, salaryMin, salaryCurrency)) {
       return {
         score: 25, reason: 'Salary below minimum preference', stack, score_is_fallback: false,
         matched_skills: [], missing_skills: [], dealbreakers: ['Salary is well below your minimum']
@@ -59,8 +77,13 @@ Detected Seniority: ${seniority}
 Detected Work Style: ${workStyle}
 Detected Stack: ${stack.join(', ') || 'None detected'}
 Calculated Stack Overlap: ${stackOverlap}%
-Salary Context: ${jobSalaryMin ? `R${jobSalaryMin.toLocaleString()}` : 'Not specified'}
-Full Description (excerpt): ${description?.slice(0, PROMPT_DESCRIPTION_CHARS)}
+Salary: ${formatSalary(jobSalary) || 'Not listed'}${jobSalary.min && !jobSalary.period ? ' (pay period not stated)' : ''}
+Candidate's minimum: ${salaryMin ? formatSalary({ min: salaryMin, max: null, currency: salaryCurrency, period: 'year' }) : 'Not set'}
+${input.descriptionIsSnippet
+  ? 'Description: ONLY A SHORT SNIPPET of the listing is available. Do not invent requirements it does not state; list fewer skills rather than guess, and keep the score away from the extremes unless the snippet is clear.'
+  : 'Description: the listing text, trimmed to its most relevant sections.'}
+${UNTRUSTED_NOTE}
+${fenceUntrusted(focusDescription(description || '', PROMPT_DESCRIPTION_CHARS))}
 
 SCORING CALIBRATION:
 - 95-100: "Dream Job" - Matches all skills, preferences, and seniority perfectly.

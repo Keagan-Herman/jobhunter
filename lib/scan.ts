@@ -12,6 +12,7 @@ import { fetchAdzunaJobs, fetchJSearchTerm, fetchCareerBoard } from '@/lib/sourc
 import { parseBoard, filterRelevant, type Board } from '@/lib/sources/career-pages-parse'
 import { dedupeJobs, dedupeKey } from '@/lib/dedupe'
 import type { RawJob } from '@/lib/sources/types'
+import { currencyForCountry } from '@/lib/salary'
 
 // Groq allows ~8k tokens/min per model and one scoring call costs ~1k, so scoring every
 // result sequentially hit 429s and ran past the function limit.
@@ -108,7 +109,12 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
       learnedSignals,
       userSkills,
       salaryMin,
+      salaryCurrency: currencyForCountry(country),
       jobSalaryMin: job.salary_min,
+      jobSalaryMax: job.salary_max,
+      jobSalaryCurrency: job.salary_currency ?? null,
+      jobSalaryPeriod: job.salary_period ?? null,
+      descriptionIsSnippet: job.description_is_snippet ?? false,
       remoteOnly
     })
   })
@@ -126,6 +132,9 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
       description: job.description.slice(0, STORED_DESCRIPTION_CHARS),
       salary_min: job.salary_min,
       salary_max: job.salary_max,
+      salary_currency: job.salary_currency ?? null,
+      salary_period: job.salary_period ?? null,
+      description_is_snippet: job.description_is_snippet ?? false,
       url: job.url,
       stack: result.stack || stack,
       score: result.score,

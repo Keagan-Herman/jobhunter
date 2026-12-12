@@ -60,6 +60,11 @@ export const jobs = sqliteTable('jobs', {
   matched_skills: text('matched_skills', { mode: 'json' }).$type<string[]>(),
   missing_skills: text('missing_skills', { mode: 'json' }).$type<string[]>(),
   dealbreakers: text('dealbreakers', { mode: 'json' }).$type<string[]>(),
+  // As the source gave them: an ISO currency code and 'year' | 'month' | 'hour'. Null when unknown.
+  salary_currency: text('salary_currency'),
+  salary_period: text('salary_period'),
+  // True when the source only gave a short snippet of the description (Adzuna), so scores are rougher.
+  description_is_snippet: integer('description_is_snippet', { mode: 'boolean' }),
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
 });
@@ -197,3 +202,12 @@ export const coverLetterRelations = relations(coverLetters, ({ one }) => ({
     references: [jobs.id],
   }),
 }));
+
+// How many scans and AI calls a person (or the whole site, subject '*') has used each day.
+// Created by migration 3 in lib/db/index.ts.
+export const usageCounts = sqliteTable('usage_counts', {
+  subject: text('subject').notNull(),
+  day: text('day').notNull(),
+  kind: text('kind').notNull(),
+  count: integer('count').notNull().default(0),
+});

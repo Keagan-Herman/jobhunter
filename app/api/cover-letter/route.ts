@@ -6,6 +6,8 @@ import { NextResponse } from 'next/server'
 import { getUserProfile } from '@/lib/profile'
 import { ensureLocalUser } from '@/lib/db/user';
 import { v4 as uuidv4 } from 'uuid';
+import { takeDailyLimit } from '@/lib/usage'
+import { focusDescription, fenceUntrusted, UNTRUSTED_NOTE } from '@/lib/job-text'
 
 export const maxDuration = 60
 
@@ -65,6 +67,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Job not found' }, { status: 404 })
     }
 
+    const quota = await takeDailyLimit(userId, 'cover_letter')
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.message }, { status: 429 })
+    }
+
     const { profileText: profile } = await getUserProfile(userId)
     const preferences = await getUserPreferences(userId)
     const patterns = await getSuccessfulPatterns(userId)
@@ -100,7 +107,8 @@ Title: ${job.title}
 Company: ${job.company}
 Location: ${job.location}
 Key Stack: ${(job.stack || []).join(', ')}
-Description: ${job.description}
+${UNTRUSTED_NOTE}
+${fenceUntrusted(focusDescription(job.description || '', 4000))}
 
 WRITING PARAMETERS:
 - Tone: ${toneGuide[preferences.tone as keyof typeof toneGuide]}

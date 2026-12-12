@@ -10,4 +10,9 @@ export interface RawJob {
   salary_max: number | null
   url: string
   source: string
+  // ISO currency code and pay period of salary_min/max, when the source says. Null or missing means unknown.
+  salary_currency?: string | null
+  salary_period?: 'year' | 'month' | 'hour' | null
+  // True when the source only gives a short snippet of the description instead of the full listing.
+  description_is_snippet?: boolean
 }

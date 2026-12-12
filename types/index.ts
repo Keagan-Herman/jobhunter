@@ -55,4 +55,7 @@ export type Job = {
     matched_skills?: string[] | null
     missing_skills?: string[] | null
     dealbreakers?: string[] | null
+    salary_currency?: string | null
+    salary_period?: string | null
+    description_is_snippet?: boolean | null
 }

@@ -7,6 +7,8 @@ import { extractStack } from '@/lib/matching'
 import { scoreJob } from '@/lib/scoring'
 import { ensureLocalUser } from '@/lib/db/user';
 import { mapWithLimit } from '@/lib/concurrency'
+import { currencyForCountry, normalisePeriod } from '@/lib/salary'
+import { takeDailyLimit } from '@/lib/usage'
 
 export const maxDuration = 60
 
@@ -28,6 +30,11 @@ export async function POST() {
       return NextResponse.json({ message: 'No jobs need rescoring', rescored: 0 })
     }
 
+    const quota = await takeDailyLimit(userId, 'rescore')
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.message }, { status: 429 })
+    }
+
     const { profileText, profileData } = await getUserProfile(userId)
     const feedbackContext = await getUserFeedbackContext(userId)
     const learnedSignals = await getLearnedSignals(userId)
@@ -45,7 +52,13 @@ export async function POST() {
         learnedSignals,
         userSkills,
         salaryMin: profileData?.salary_min || null,
+        salaryCurrency: currencyForCountry(profileData?.country),
         jobSalaryMin: job.salary_min || null,
+        jobSalaryMax: job.salary_max || null,
+        jobSalaryCurrency: job.salary_currency,
+        jobSalaryPeriod: normalisePeriod(job.salary_period),
+        // Jobs saved before the snippet flag existed: Adzuna only ever gave snippets
+        descriptionIsSnippet: job.description_is_snippet ?? job.source === 'adzuna',
         remoteOnly: profileData?.remote_only || false
       })
 
