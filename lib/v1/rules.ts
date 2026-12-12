@@ -245,8 +245,9 @@ export function countMissingSkills(jobs: GapJob[], limit = 15, jobsPerSkill = 10
   }
   return [...bySkill.values()]
     .map(entry => {
-      // Show the spelling the listings use most, so "react" and "React" read as one skill
-      const [skill] = [...entry.names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+      // Show the spelling the listings use most, so "react" and "React" read as one skill. On a tie the
+      // first spelling seen wins (jobs come best match first); the sort is stable.
+      const [skill] = [...entry.names.entries()].sort((a, b) => b[1] - a[1])[0]
       return { skill, count: entry.jobIds.length, job_ids: entry.jobIds.slice(0, jobsPerSkill) }
     })
     .sort((a, b) => b.count - a.count || a.skill.localeCompare(b.skill))

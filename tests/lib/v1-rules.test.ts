@@ -120,6 +120,10 @@ describe('skills gap counting', () => {
     expect(gap.map(s => [s.skill, s.count])).toEqual([['Docker', 3], ['AWS', 1]])
   })
 
+  test('on a tie, keeps the spelling from the first job', () => {
+    expect(countMissingSkills([{ id: 'a', missing_skills: ['React'] }, { id: 'b', missing_skills: ['react'] }])[0].skill).toBe('React')
+  })
+
   test('counts a skill once per job', () => {
     expect(countMissingSkills([{ id: 'a', missing_skills: ['Go', 'go'] }])[0].count).toBe(1)
   })
