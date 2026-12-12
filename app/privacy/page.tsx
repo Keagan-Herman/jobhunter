@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { signInMethods } from '@/lib/auth-methods'
 
 // Read PRIVACY_CONTACT_EMAIL on each request rather than freezing it at build time.
 export const dynamic = 'force-dynamic'
@@ -27,6 +28,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function PrivacyPage() {
   const email = contactEmail()
+  const methods = signInMethods()
+  const providers = [methods.google && 'Google', methods.github && 'GitHub'].filter(Boolean) as string[]
   const contact = email ? (
     <a href={`mailto:${email}`} className="underline text-ink">{email}</a>
   ) : (
@@ -73,9 +76,10 @@ export default function PrivacyPage() {
               name and email if you type them in.
             </li>
             <li>
-              <strong className="text-ink">Your account, if you sign in:</strong> your name, email address and
-              profile picture from Google or GitHub, or the email address and password you choose. Passwords are
-              stored only as a scrambled hash, never as the password itself.
+              <strong className="text-ink">Your account, if you sign in:</strong> the email address and password
+              you choose
+              {providers.length > 0 && <>, or your name, email address and profile picture from {providers.join(' or ')}</>}
+              . Passwords are stored only as a scrambled hash, never as the password itself.
             </li>
             <li>
               <strong className="text-ink">Usage counts:</strong> how many scans, scores and cover letters you used
@@ -110,7 +114,9 @@ export default function PrivacyPage() {
               your CV.
             </li>
             <li><strong className="text-ink">Resend</strong> sends the daily shortlist email to your address.</li>
-            <li><strong className="text-ink">Google and GitHub</strong> handle sign-in if you choose them.</li>
+            {providers.length > 0 && (
+              <li><strong className="text-ink">{providers.join(' and ')}</strong> handle sign-in if you choose {providers.length > 1 ? 'them' : 'it'}.</li>
+            )}
           </ul>
           <p>
             Some of these services are based outside South Africa, mostly in the United States, so your information
