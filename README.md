@@ -65,16 +65,23 @@ The SQLite database is created automatically at `data/jobhunter.sqlite` on first
 
 ### Accounts
 
-Sign-in uses [Better Auth](https://www.better-auth.com) with a 6-digit code emailed through Resend (no passwords). Accounts are off until `BETTER_AUTH_SECRET` is set; without it the app works as before, with guest profiles only.
+Sign-in uses [Better Auth](https://www.better-auth.com) with Google and GitHub (no passwords). Accounts are off until `BETTER_AUTH_SECRET` is set; without it the app works as before, with guest profiles only. Each sign-in button only appears once its two keys are set.
 
 ```env
-BETTER_AUTH_SECRET=   # at least 32 random characters: openssl rand -base64 32
-BETTER_AUTH_URL=      # the site's address, e.g. https://jobhunter.example.com (optional, recommended)
+BETTER_AUTH_SECRET=     # at least 32 random characters: openssl rand -base64 32
+BETTER_AUTH_URL=        # the production address, e.g. https://jobhunter.vercel.app
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
 ```
 
-- Guests can still use the app without an account. The first time someone signs in, the guest profile on that browser (jobs, scores, feedback, cover letters) moves into their account.
-- Locally, the guest profile is `local-user`, so signing in on your laptop carries your local data over.
-- Sign-in codes go out through `RESEND_FROM`. With the default `onboarding@resend.dev` sender, Resend only delivers to your own Resend account email, so other people can't sign in until `RESEND_FROM` uses a verified domain.
+- **Google:** in Google Cloud Console, create an OAuth client of type "Web application" (set up the consent screen first, as External). Add `<BETTER_AUTH_URL>/api/auth/callback/google` as an authorised redirect URI.
+- **GitHub:** in GitHub, Settings > Developer settings > OAuth Apps > New OAuth App. Set the homepage to `BETTER_AUTH_URL` and the callback URL to `<BETTER_AUTH_URL>/api/auth/callback/github`.
+- Set `BETTER_AUTH_URL` so the redirect address matches what you registered. Vercel preview addresses change per deploy, so test sign-in on production or add the preview address as an extra redirect.
+- Guests can still use the app without an account. The first time someone signs in, the guest profile on that browser (jobs, scores, feedback, cover letters) moves into their account. Locally, the guest profile is `local-user`.
+- Signing in with Google and GitHub using the same verified email gives one account.
+- Email codes are built in too, but only switch on when `RESEND_FROM` is set, because they need a sender on a domain verified in Resend. With Resend's shared `onboarding@resend.dev` sender, codes would only reach your own Resend email.
 - The auth tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`, `auth_rate_limit`) are created by `initDb()`. A signed-in person's `profiles.id` is their `auth_user.id`.
 - The `@better-auth/expo` plugin is on, so the planned phone app can sign in against the same server (`APP_SCHEME`, default `jobhunter://`).
 

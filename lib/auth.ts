@@ -9,6 +9,7 @@ import { authUser, authSession, authAccount, authVerification, authRateLimit } f
 import { buildSignInCodeEmail } from '@/lib/auth-email'
 
 import { authEnabled } from '@/lib/auth-enabled'
+import { signInMethods } from '@/lib/auth-methods'
 
 export { authEnabled }
 
@@ -16,6 +17,7 @@ export { authEnabled }
 const APP_SCHEME = process.env.APP_SCHEME || 'jobhunter://'
 
 function createAuth() {
+  const methods = signInMethods()
   return betterAuth({
     appName: 'JobHunter',
     database: drizzleAdapter(db, {
@@ -29,6 +31,23 @@ function createAuth() {
       },
     }),
     trustedOrigins: [APP_SCHEME],
+    // Each provider is only switched on when both of its keys are set.
+    // Redirect URLs to register: <site>/api/auth/callback/google and <site>/api/auth/callback/github.
+    socialProviders: {
+      ...(methods.google ? {
+        google: {
+          clientId: process.env.GOOGLE_CLIENT_ID as string,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+          prompt: 'select_account' as const,
+        },
+      } : {}),
+      ...(methods.github ? {
+        github: {
+          clientId: process.env.GITHUB_CLIENT_ID as string,
+          clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
+        },
+      } : {}),
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 60, // 60 days: a job search runs for months
       updateAge: 60 * 60 * 24,
@@ -39,7 +58,7 @@ function createAuth() {
       storage: 'database',
     },
     plugins: [
-      emailOTP({
+      ...(methods.emailCode ? [emailOTP({
         otpLength: 6,
         expiresIn: 10 * 60,
         storeOTP: 'hashed',
@@ -48,7 +67,7 @@ function createAuth() {
           const resend = new Resend(process.env.RESEND_API_KEY)
           // Awaited on purpose: on Vercel, work left running after the response can be cut off.
           const { error } = await resend.emails.send({
-            from: process.env.RESEND_FROM || 'JobHunter <onboarding@resend.dev>',
+            from: process.env.RESEND_FROM as string,
             to: email,
             subject,
             html,
@@ -56,7 +75,7 @@ function createAuth() {
           })
           if (error) throw new Error(`Could not send the sign-in code: ${error.message}`)
         },
-      }),
+      })] : []),
       expo(),
       nextCookies(), // must stay last
     ],

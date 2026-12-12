@@ -29,6 +29,7 @@ npx jest tests/lib/retry.test.ts
 - SQLite via `@libsql/client` + Drizzle ORM. Locally the DB file lives at `data/jobhunter.sqlite`. On the hosted demo set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` so every Vercel instance shares one database (the per-instance `/tmp` fallback loses data between requests).
 - Schema defined in `lib/db/schema.ts`. The database is auto-initialized via `initDb()` in `lib/db/index.ts` using raw `CREATE TABLE IF NOT EXISTS` SQL, schema changes require manual `ALTER TABLE` or deleting the `.sqlite` file.
 - Identity is `ensureLocalUser()` in `lib/db/user.ts`: the signed-in Better Auth user's id when there is a session, otherwise a guest (`local-user` locally, a `jh_visitor` cookie on Vercel). On first sign-in `claimGuestProfile` moves the guest's rows to the account; add any new table with a `user_id` column to it. Accounts are off unless `BETTER_AUTH_SECRET` is set (`lib/auth-enabled.ts`), and `getAuth()` in `lib/auth.ts` builds Better Auth lazily so a missing secret never breaks imports.
+- Sign-in methods come from env (`lib/auth-methods.ts`): Google and GitHub when both keys are set, email codes only when `RESEND_FROM` is set.
 - Better Auth tables live in `lib/db/schema.ts` (`authUser`, `authSession`, ...) with Better Auth's camelCase property names; their SQL is in `initDb()`.
 - **Naming**: DB columns and API payloads use `snake_case`; React state and TypeScript variables use `camelCase`.
 

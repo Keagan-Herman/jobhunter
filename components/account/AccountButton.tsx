@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { trackEvent } from '@/lib/analytics'
+
+// Set by the sign-in page before it hands off to Google or GitHub, so the sign-in is counted
+// once the person lands back here signed in.
+export const PENDING_SIGNIN_KEY = 'jh_pending_signin'
 
 interface Me {
   authEnabled: boolean
@@ -15,7 +20,17 @@ export function AccountButton() {
   const [me, setMe] = useState<Me | null>(null)
 
   useEffect(() => {
-    fetch('/api/me').then(res => res.json()).then(setMe).catch(() => setMe(null))
+    fetch('/api/me')
+      .then(res => res.json())
+      .then((data: Me) => {
+        setMe(data)
+        const pending = sessionStorage.getItem(PENDING_SIGNIN_KEY)
+        if (pending) {
+          sessionStorage.removeItem(PENDING_SIGNIN_KEY)
+          if (data.signedIn) trackEvent('signed_in', { method: pending })
+        }
+      })
+      .catch(() => setMe(null))
   }, [])
 
   if (!me?.authEnabled) return null
