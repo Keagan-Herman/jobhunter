@@ -1,12 +1,12 @@
 import { db } from '@/lib/db'
 import { jobs, profiles } from '@/lib/db/schema'
-import { and, desc, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNull } from 'drizzle-orm'
 import { Resend } from 'resend'
-import { buildDigest, digestSince, isAllowedRecipient } from '@/lib/digest-email'
+import { buildDigest, isAllowedRecipient } from '@/lib/digest-email'
 import { followUpsDue, followUpMessage } from '@/lib/follow-up'
+import { ensureShortlist, getShortlist } from '@/lib/shortlist'
+import { decisionOf } from '@/lib/v1/rules'
 
-const MIN_DIGEST_SCORE = 60
-const DIGEST_SIZE = 5
 const FOLLOW_UPS_IN_DIGEST = 5
 
 export type DigestOutcome = 'sent' | 'no_new_matches' | 'not_allowed' | 'off'
@@ -25,18 +25,10 @@ export async function sendDigest(profile: DigestProfile): Promise<DigestOutcome>
   if (!isAllowedRecipient(profile.email, process.env.DIGEST_EMAILS)) return 'not_allowed'
 
   const now = new Date()
-  const matches = await db.query.jobs.findMany({
-    where: and(
-      eq(jobs.user_id, profile.id),
-      eq(jobs.status, 'pending'),
-      eq(jobs.score_is_fallback, false),
-      isNotNull(jobs.score),
-      gte(jobs.score, MIN_DIGEST_SCORE),
-      gte(jobs.created_at, digestSince(profile.last_notified_at, now))
-    ),
-    orderBy: [desc(jobs.score)],
-    limit: DIGEST_SIZE
-  })
+  // Today's stored shortlist, so the email lists the same jobs as the phone app and its push.
+  // Jobs already saved or skipped in the app before the email goes out are left out.
+  const date = await ensureShortlist(profile.id, now)
+  const matches = (await getShortlist(profile.id, date)).filter(job => decisionOf(job) === 'pending')
 
   // Open applications, to remind about the ones that need a follow-up today
   const openApplications = await db.query.jobs.findMany({

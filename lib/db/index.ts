@@ -46,6 +46,8 @@ const SCHEMA_STATEMENTS = `
       last_notified_at TEXT,
       last_scan_at TEXT,
       career_boards TEXT,
+      push_enabled INTEGER DEFAULT 1,
+      shortlist_min_score INTEGER DEFAULT 60,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
@@ -86,6 +88,8 @@ const SCHEMA_STATEMENTS = `
       description_is_snippet INTEGER,
       outcome TEXT,
       applied_at TEXT,
+      saved_at TEXT,
+      decided_at TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(user_id, external_id)
@@ -97,6 +101,7 @@ const SCHEMA_STATEMENTS = `
       job_id TEXT REFERENCES jobs(id) ON DELETE CASCADE,
       action TEXT NOT NULL,
       reason TEXT,
+      client_id TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -280,6 +285,46 @@ export const MIGRATIONS: Migration[] = [
       await client.execute(`UPDATE jobs SET applied_at = (
           SELECT REPLACE(MAX(f.created_at), ' ', 'T') || 'Z' FROM job_feedback f WHERE f.job_id = jobs.id AND f.action = 'applied')
         WHERE applied_at IS NULL AND status IN ('applied', 'interviewing')`);
+    },
+  },
+  {
+    id: 5,
+    name: 'phone app: shortlist, devices, saved jobs, settings',
+    run: async () => {
+      await addColumns('jobs', { saved_at: 'TEXT', decided_at: 'TEXT' })
+      await addColumns('job_feedback', { client_id: 'TEXT' })
+      await addColumns('profiles', { push_enabled: 'INTEGER DEFAULT 1', shortlist_min_score: 'INTEGER DEFAULT 60' })
+      await client.execute(`CREATE TABLE IF NOT EXISTS shortlist_items (
+        user_id TEXT NOT NULL,
+        job_id TEXT NOT NULL,
+        shortlist_date TEXT NOT NULL,
+        rank INTEGER NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, shortlist_date, job_id)
+      )`)
+      await client.execute(`CREATE TABLE IF NOT EXISTS devices (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        expo_push_token TEXT NOT NULL UNIQUE,
+        platform TEXT NOT NULL,
+        app_version TEXT,
+        last_seen_at TEXT,
+        disabled_at TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+      )`)
+      // A retried decision from the app carries the same client id, so it can only be saved once.
+      await client.execute(`CREATE UNIQUE INDEX IF NOT EXISTS job_feedback_client_idx
+        ON job_feedback(user_id, client_id) WHERE client_id IS NOT NULL`)
+    },
+  },
+  {
+    id: 6,
+    name: 'indexes for pipeline, shortlist and devices',
+    run: async () => {
+      await client.execute('CREATE INDEX IF NOT EXISTS jobs_user_status_idx ON jobs(user_id, status)')
+      await client.execute('CREATE INDEX IF NOT EXISTS jobs_user_created_idx ON jobs(user_id, created_at)')
+      await client.execute('CREATE INDEX IF NOT EXISTS shortlist_items_user_job_idx ON shortlist_items(user_id, job_id)')
+      await client.execute('CREATE INDEX IF NOT EXISTS devices_user_idx ON devices(user_id)')
     },
   },
 ];
