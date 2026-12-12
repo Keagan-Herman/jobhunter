@@ -44,6 +44,8 @@ export default function ProfilePage() {
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [emailNotifications, setEmailNotifications] = useState(true)
+  const [email, setEmail] = useState('')
+  const [careerBoards, setCareerBoards] = useState('')
   const [coverLetterTone, setCoverLetterTone] = useState('professional')
   const [coverLetterLength, setCoverLetterLength] = useState('short')
   const [careerContext, setCareerContext] = useState('experienced')
@@ -67,6 +69,8 @@ export default function ProfilePage() {
           setProjects(profile.projects || '')
           setSearchTerms((profile.search_terms || []).join(', '))
           setEmailNotifications(profile.email_notifications ?? true)
+          setEmail(profile.email || '')
+          setCareerBoards((profile.career_boards || []).join('\n'))
           setCoverLetterTone(profile.cover_letter_tone || 'professional')
           setCoverLetterLength(profile.cover_letter_length || 'short')
           setCareerContext(profile.career_context || 'experienced')
@@ -147,19 +151,25 @@ export default function ProfilePage() {
                 projects,
                 search_terms: searchTerms.split(',').map(s => s.trim()).filter(Boolean),
                 email_notifications: emailNotifications,
+                email: email.trim(),
+                career_boards: careerBoards.split(/[\n,]/).map(s => s.trim()).filter(Boolean),
                 cover_letter_tone: coverLetterTone,
                 cover_letter_length: coverLetterLength,
                 career_context: careerContext,
             })
         })
 
-        if (!res.ok) throw new Error('Failed to save profile')
+        if (!res.ok) {
+            const body = await res.json().catch(() => ({}))
+            throw new Error((body as { error?: string }).error || 'Failed to save profile')
+        }
 
         setSaved(true)
         setTimeout(() => setSaved(false), 3000)
     } catch (err) {
         console.error('Save failed', err)
-        setSaveError('Could not save your profile. Please try again.')
+        const message = err instanceof Error && err.message !== 'Failed to save profile' ? err.message : ''
+        setSaveError(message || 'Could not save your profile. Please try again.')
     } finally {
         setSaving(false)
     }
@@ -281,6 +291,31 @@ export default function ProfilePage() {
                     value={searchTerms}
                     onChange={e => setSearchTerms(e.target.value)}
                     placeholder="frontend engineer, react developer"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="career-boards" className={labelClasses}>Company Career Pages</label>
+                  <div className={hintClasses}>One per line. Paste a boards.greenhouse.io or jobs.lever.co link, or write greenhouse:company.</div>
+                  <textarea
+                    id="career-boards"
+                    className={inputClasses + ' min-h-[96px]'}
+                    value={careerBoards}
+                    onChange={e => setCareerBoards(e.target.value)}
+                    placeholder={'https://boards.greenhouse.io/company\nhttps://jobs.lever.co/company'}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="digest-email" className={labelClasses}>Email For Daily Shortlist</label>
+                  <div className={hintClasses}>Your top new matches each morning.</div>
+                  <input
+                    id="digest-email"
+                    type="email"
+                    className={inputClasses}
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="you@example.com"
                   />
                 </div>
 

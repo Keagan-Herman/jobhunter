@@ -15,6 +15,9 @@ export type Profile = {
     cover_letter_length: string | null
     career_context: string | null
     last_scan_at: string | null
+    email?: string | null
+    email_notifications?: boolean | null
+    career_boards?: string[] | null
 }
 
 export type Job = {

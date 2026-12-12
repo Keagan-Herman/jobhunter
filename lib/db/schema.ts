@@ -22,6 +22,8 @@ export const profiles = sqliteTable('profiles', {
   email_notifications: integer('email_notifications', { mode: 'boolean' }).default(true),
   last_notified_at: text('last_notified_at'),
   last_scan_at: text('last_scan_at'),
+  // Company career boards to search, e.g. "greenhouse:yoco" or a jobs.lever.co link
+  career_boards: text('career_boards', { mode: 'json' }).$type<string[]>(),
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
 });

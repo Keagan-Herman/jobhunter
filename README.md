@@ -12,11 +12,12 @@ People running their own job search who want one place to find, rank and track r
 
 ## Features
 
-- **Job scanning**: fetches live listings from Adzuna and JSearch, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
+- **Job scanning**: fetches live listings from Adzuna, JSearch and any company career pages you add (Greenhouse or Lever), removes duplicate listings, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
 - **CV parsing**: extracts skills, experience, and projects from a PDF resume via `unpdf` + Groq, with a sample CV to try it without uploading your own
 - **Cover letter generation**: context-aware drafts that reference the specific job and your background
 - **Behavioral calibration**: scoring improves as you skip or apply to roles
 - **Application tracking**: status, contacts, interview dates, follow-ups, notes per listing
+- **Daily shortlist**: a morning scan and an email of your top 5 new matches, with why each fits and what it's missing
 
 ## Stack
 
@@ -49,6 +50,9 @@ JSEARCH_API_KEY=
 RESEND_API_KEY=
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
 CRON_SECRET=
+# Daily shortlist email (optional)
+RESEND_FROM=JobHunter <jobs@yourdomain.com>
+DIGEST_EMAILS=you@example.com
 ```
 
 To use a hosted database instead of the local file, also set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`.
@@ -58,6 +62,16 @@ npm run dev
 ```
 
 The SQLite database is created automatically at `data/jobhunter.sqlite` on first run.
+
+### Daily shortlist
+
+`vercel.json` runs `/api/cron/daily` at 04:00 UTC (06:00 in South Africa). For each profile with an email and Email Updates on, it scans and then emails the top 5 new matches scored 60 or more.
+
+- `CRON_SECRET` must be set; Vercel sends it as a Bearer token. Without it the route refuses every call.
+- Only addresses listed in `DIGEST_EMAILS` (comma separated) are scanned and emailed. Until JobHunter has logins, this stops demo visitors from sending mail to any address.
+- `RESEND_FROM` must use a domain verified in Resend. Without it, mail comes from `onboarding@resend.dev`, which Resend only delivers to the email on your own Resend account.
+- On Vercel Hobby a cron runs once a day and a function stops after 60 seconds, so each run serves one or two people, oldest scan first.
+- Add company career pages in your profile, one per line: `greenhouse:company`, `lever:company`, or the board's link.
 
 ## Hosted demo
 
