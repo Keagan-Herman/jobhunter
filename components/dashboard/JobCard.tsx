@@ -3,6 +3,7 @@ import { StatusBadge } from './Badges'
 import { RadialScore } from './RadialScore'
 import { Job } from '@/types'
 import { isUnscored } from '@/lib/score-result'
+import { OUTCOME_LABELS } from '@/lib/follow-up'
 
 function JobCardComponent({
   job,
@@ -87,7 +88,7 @@ function JobCardComponent({
           )}
         </div>
         <div className="shrink-0">
-          <StatusBadge status={job.status || 'pending'} />
+          <StatusBadge status={job.outcome ? OUTCOME_LABELS[job.outcome].toLowerCase() : job.status || 'pending'} />
         </div>
       </div>
     </button>

@@ -4,6 +4,7 @@ import { OverviewTab } from './detail/OverviewTab'
 import { LetterTab } from './detail/LetterTab'
 import { TrackingTab } from './detail/TrackingTab'
 import { currencySymbol, normalisePeriod } from '@/lib/salary'
+import { OUTCOME_LABELS, type Outcome } from '@/lib/follow-up'
 
 type Tab = 'overview' | 'letter' | 'tracking'
 
@@ -56,7 +57,7 @@ export function DetailPanel({
   onGenerateCoverLetter: (content: string) => void
   onGenerateError: (message: string) => void
   onStatusUpdate: (id: string, status: Job['status']) => void
-  onInterviewOutcome: (outcome: string) => void
+  onInterviewOutcome: (outcome: Outcome | null) => void
   onSaveTracking: (data: {
     notes: string;
     interview_date: string;
@@ -362,7 +363,13 @@ export function DetailPanel({
           </>
         )}
 
-        {job.status === 'applied' && (
+        {job.outcome && (
+          <div className="w-full sm:w-auto px-10 py-3.5 text-center rounded-sm bg-surface-3 border border-line-strong">
+            <span className="text-[11px] font-mono font-bold text-ink-secondary uppercase tracking-[4px]">Closed: {OUTCOME_LABELS[job.outcome]}</span>
+          </div>
+        )}
+
+        {job.status === 'applied' && !job.outcome && (
           <button onClick={() => onStatusUpdate(job.id, 'interviewing')}
             className="w-full sm:w-auto px-10 py-3.5 bg-[#2b6777] text-white rounded-sm font-bold font-mono text-[11px] tracking-[2px] uppercase hover:bg-[#c5a059] shadow-lg transition-all duration-300"
           >
@@ -376,7 +383,7 @@ export function DetailPanel({
           >Restore Analysis</button>
         )}
 
-        {job.status === 'interviewing' && (
+        {job.status === 'interviewing' && !job.outcome && (
            <div className="w-full sm:w-auto px-10 py-3.5 text-center rounded-sm bg-[#bc243c]/5 border border-[#bc243c]/20">
               <span className="text-[11px] font-mono font-bold text-danger uppercase tracking-[4px]">Interview Phase Active</span>
            </div>

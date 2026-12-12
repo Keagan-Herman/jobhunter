@@ -65,6 +65,10 @@ export const jobs = sqliteTable('jobs', {
   salary_period: text('salary_period'),
   // True when the source only gave a short snippet of the description (Adzuna), so scores are rougher.
   description_is_snippet: integer('description_is_snippet', { mode: 'boolean' }),
+  // How an application ended: offer, rejected, ghosted (no reply) or withdrew. Null while it is open.
+  outcome: text('outcome'),
+  // When it was marked applied (ISO), for follow-up reminders.
+  applied_at: text('applied_at'),
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
   updated_at: text('updated_at').default(sql`CURRENT_TIMESTAMP`),
 });

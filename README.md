@@ -16,7 +16,10 @@ People running their own job search who want one place to find, rank and track r
 - **CV parsing**: extracts skills, experience, and projects from a PDF resume via `unpdf` + Groq, with a sample CV to try it without uploading your own
 - **Cover letter generation**: context-aware drafts that reference the specific job and your background
 - **Behavioral calibration**: scoring improves as you skip or apply to roles
-- **Application tracking**: status, contacts, interview dates, follow-ups, notes per listing
+- **Application tracking**: status, contacts, interview dates, notes per listing, and a final outcome (offer, rejected, no reply, withdrew) that moves it to Closed
+- **Follow-up reminders**: applying sets a follow-up date a week out; due follow-ups show on the dashboard and in the daily email
+- **Score a job you found**: paste a link (company career pages, Greenhouse, Lever) or the description (LinkedIn, Indeed) and it's scored and added to your list
+- **Keyboard shortcuts**: J/K to move, Enter to open, A applied, I interviewing, S skip, O open the listing, ? for the list
 - **Daily shortlist**: a morning scan and an email of your top 5 new matches, with why each fits and what it's missing
 
 ## Stack
@@ -91,7 +94,7 @@ GITHUB_CLIENT_SECRET=
 
 ### Daily shortlist
 
-`vercel.json` runs `/api/cron/daily` at 04:00 UTC (06:00 in South Africa). For each profile with an email and Email Updates on, it scans and then emails the top 5 new matches scored 60 or more.
+`vercel.json` runs `/api/cron/daily` at 04:00 UTC (06:00 in South Africa). For each profile with an email and Email Updates on, it scans and then emails the top 5 new matches scored 60 or more, plus up to 5 applications whose follow-up is due. A day with neither sends nothing.
 
 - `CRON_SECRET` must be set; Vercel sends it as a Bearer token. Without it the route refuses every call.
 - Only addresses listed in `DIGEST_EMAILS` (comma separated) are scanned and emailed. This keeps the daily scan's AI and email costs to the people you choose.
@@ -106,7 +109,7 @@ The Vercel deployment is a portfolio demo, not a multi-user product.
 - Each guest gets a private profile through an httpOnly cookie that lasts 30 days, so nobody sees anyone else's jobs. Signing in keeps the data for good and makes it available on any device.
 - Vercel instances have a private, read-only filesystem, so the demo stores data in Turso (hosted SQLite) via `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without them it falls back to a per-instance temp file that loses data between requests.
 - All visitors share one Groq key. A scan scores at most 12 jobs (best stack match first), and the rest are scored on the next scan. Heavy use can hit Groq rate limits, and Recalibrate rescores anything left unscored.
-- Daily limits protect the shared keys. Each person gets 3 scans, 3 recalibrations, 10 cover letters and 5 CV uploads a day, and the whole site has its own daily caps (150 scans, 150 recalibrations, 300 cover letters, 100 CV uploads), because a guest can clear their cookie and come back as someone new. Counts reset at midnight UTC. Change them with `LIMIT_SCAN_PER_DAY`, `LIMIT_RESCORE_PER_DAY`, `LIMIT_COVER_LETTER_PER_DAY`, `LIMIT_PARSE_CV_PER_DAY` and the matching `SITE_LIMIT_..._PER_DAY`. Signed-in emails in `UNLIMITED_EMAILS` (comma separated) skip the personal limit. `USAGE_LIMITS=off` turns limits off. They never apply when running locally, and the daily email scan doesn't count.
+- Daily limits protect the shared keys. Each person gets 3 scans, 3 recalibrations, 10 cover letters, 5 CV uploads and 10 scored links a day, and the whole site has its own daily caps (150 scans, 150 recalibrations, 300 cover letters, 100 CV uploads, 200 scored links), because a guest can clear their cookie and come back as someone new. Counts reset at midnight UTC. Change them with `LIMIT_SCAN_PER_DAY`, `LIMIT_RESCORE_PER_DAY`, `LIMIT_COVER_LETTER_PER_DAY`, `LIMIT_PARSE_CV_PER_DAY`, `LIMIT_SCORE_LINK_PER_DAY` and the matching `SITE_LIMIT_..._PER_DAY`. Signed-in emails in `UNLIMITED_EMAILS` (comma separated) skip the personal limit. `USAGE_LIMITS=off` turns limits off. They never apply when running locally, and the daily email scan doesn't count.
 
 ## Development
 

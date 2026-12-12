@@ -84,6 +84,8 @@ const SCHEMA_STATEMENTS = `
       salary_currency TEXT,
       salary_period TEXT,
       description_is_snippet INTEGER,
+      outcome TEXT,
+      applied_at TEXT,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(user_id, external_id)
@@ -256,6 +258,28 @@ export const MIGRATIONS: Migration[] = [
         count INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (subject, day, kind)
       )`);
+    },
+  },
+  {
+    id: 4,
+    name: 'job outcomes and applied date',
+    run: async () => {
+      await addColumns('jobs', { outcome: 'TEXT', applied_at: 'TEXT' });
+      // Rejected, withdrawn and ghosted interviews used to be moved to "skipped", which reads as "didn't
+      // want it". Put them back in interviewing with the real outcome, from the recorded outcome rows.
+      await client.execute(`UPDATE jobs SET
+          status = 'interviewing',
+          outcome = CASE (SELECT o.outcome FROM interview_outcomes o WHERE o.job_id = jobs.id ORDER BY o.created_at DESC LIMIT 1)
+            WHEN 'rejected_after_interview' THEN 'rejected' WHEN 'withdrew' THEN 'withdrew' WHEN 'ghosted' THEN 'ghosted' END
+        WHERE status = 'skipped' AND outcome IS NULL
+          AND (SELECT o.outcome FROM interview_outcomes o WHERE o.job_id = jobs.id ORDER BY o.created_at DESC LIMIT 1)
+            IN ('rejected_after_interview', 'withdrew', 'ghosted')`);
+      await client.execute(`UPDATE jobs SET outcome = 'offer'
+        WHERE outcome IS NULL AND EXISTS (SELECT 1 FROM interview_outcomes o WHERE o.job_id = jobs.id AND o.outcome = 'offer')`);
+      // Best guess at when each applied job was applied to: the latest "applied" feedback row.
+      await client.execute(`UPDATE jobs SET applied_at = (
+          SELECT REPLACE(MAX(f.created_at), ' ', 'T') || 'Z' FROM job_feedback f WHERE f.job_id = jobs.id AND f.action = 'applied')
+        WHERE applied_at IS NULL AND status IN ('applied', 'interviewing')`);
     },
   },
 ];

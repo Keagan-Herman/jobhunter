@@ -1,4 +1,12 @@
 import { Job } from '@/types'
+import { OUTCOME_LABELS, type Outcome } from '@/lib/follow-up'
+
+const OUTCOME_OPTIONS: { value: Outcome; label: string; color: string; bg: string; border: string }[] = [
+  { value: 'offer', label: 'Offer', color: 'text-info', bg: 'bg-[#2b6777]/5', border: 'border-[#2b6777]/20' },
+  { value: 'rejected', label: 'Rejected', color: 'text-danger', bg: 'bg-[#bc243c]/5', border: 'border-[#bc243c]/20' },
+  { value: 'ghosted', label: 'No reply', color: 'text-ink-muted', bg: 'bg-surface-3', border: 'border-line-strong' },
+  { value: 'withdrew', label: 'Withdrew', color: 'text-ink-muted', bg: 'bg-surface-3', border: 'border-line-strong' },
+]
 
 export function TrackingTab({
   job,
@@ -37,7 +45,7 @@ export function TrackingTab({
   handleSave: () => void
   saving: boolean
   saved: boolean
-  onInterviewOutcome: (outcome: string) => void
+  onInterviewOutcome: (outcome: Outcome | null) => void
 }) {
   return (
     <div className="space-y-12 animate-in fade-in slide-in-from-bottom-2 duration-500 fill-mode-forwards pb-8">
@@ -79,31 +87,41 @@ export function TrackingTab({
         </div>
       </div>
 
-      {job.status === 'interviewing' && (
+      {(job.status === 'applied' || job.status === 'interviewing') && (
         <div className="space-y-6">
           <h4 className="text-[11px] font-mono font-semibold text-ink-muted tracking-[1px] flex items-center gap-4">
-            Final Outcome
+            Outcome
             <div className="h-px flex-1 bg-line" />
           </h4>
           <div className="space-y-8">
-            <div className="space-y-3">
-              <label htmlFor="tracking-offer-amount" className="text-[10px] text-ink-secondary font-mono uppercase font-bold tracking-[2px]">Offer Amount ({currency})</label>
-              <input id="tracking-offer-amount" type="number" value={offer_amount} onChange={e => setOfferAmount(e.target.value)} placeholder="0.00"
-                className="w-full bg-surface-1 border border-line p-6 text-ink text-[22px] font-syne font-bold outline-none focus:border-[#c5a059] shadow-sm transition-all" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {[
-                { value: 'offer', label: 'Offer Received', color: 'text-info', bg: 'bg-[#2b6777]/5', border: 'border-[#2b6777]/20' },
-                { value: 'rejected_after_interview', label: 'Rejected', color: 'text-danger', bg: 'bg-[#bc243c]/5', border: 'border-[#bc243c]/20' },
-                { value: 'withdrew', label: 'Withdrawn', color: 'text-ink-muted', bg: 'bg-surface-3', border: 'border-line-strong' },
-              ].map(opt => (
-                <button key={opt.value} onClick={() => onInterviewOutcome(opt.value)}
-                  className={`p-5 rounded-sm cursor-pointer text-[11px] font-bold ${opt.bg} border ${opt.border} ${opt.color} font-mono tracking-tight transition-all duration-300 hover:scale-[1.02] active:scale-[0.99] flex flex-col items-center gap-1 uppercase`}
-                >
-                    {opt.label}
+            {job.status === 'interviewing' && (
+              <div className="space-y-3">
+                <label htmlFor="tracking-offer-amount" className="text-[10px] text-ink-secondary font-mono uppercase font-bold tracking-[2px]">Offer Amount ({currency})</label>
+                <input id="tracking-offer-amount" type="number" value={offer_amount} onChange={e => setOfferAmount(e.target.value)} placeholder="0.00"
+                  className="w-full bg-surface-1 border border-line p-6 text-ink text-[22px] font-syne font-bold outline-none focus:border-[#c5a059] shadow-sm transition-all" />
+              </div>
+            )}
+            {job.outcome ? (
+              <div className="flex flex-wrap items-center justify-between gap-4 p-5 bg-surface-3 border border-line-strong">
+                <span className="text-[13px] font-sans text-ink">
+                  Closed: <strong>{OUTCOME_LABELS[job.outcome]}</strong>
+                </span>
+                <button onClick={() => onInterviewOutcome(null)}
+                  className="px-5 py-2 text-[11px] font-mono font-bold uppercase tracking-[1px] border border-line-strong text-ink-secondary hover:bg-surface-2">
+                  Reopen
                 </button>
-              ))}
-            </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                {OUTCOME_OPTIONS.filter(opt => opt.value !== 'offer' || job.status === 'interviewing').map(opt => (
+                  <button key={opt.value} onClick={() => onInterviewOutcome(opt.value)}
+                    className={`p-5 rounded-sm cursor-pointer text-[11px] font-bold ${opt.bg} border ${opt.border} ${opt.color} font-mono tracking-tight transition-all duration-300 hover:scale-[1.02] active:scale-[0.99] flex flex-col items-center gap-1 uppercase`}
+                  >
+                      {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

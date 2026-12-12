@@ -1,4 +1,4 @@
-import { buildDigest, escapeHtml, digestSince, isAllowedRecipient } from '@/lib/digest-email'
+import { buildDigest, escapeHtml, digestSince, isAllowedRecipient, digestSubject } from '@/lib/digest-email'
 
 const listing = {
   title: 'Frontend Developer', company: 'Acme', location: 'Cape Town', score: 82,
@@ -50,5 +50,27 @@ describe('isAllowedRecipient', () => {
 
   test('refuses everyone when no list is set', () => {
     expect(isAllowedRecipient('me@example.com', undefined)).toBe(false)
+  })
+})
+
+describe('follow-ups in the digest', () => {
+  const followUp = { title: 'Backend Developer', company: 'Yoco', message: 'Follow-up due. You applied 7 days ago.' }
+
+  test('names both in the subject', () => {
+    expect(digestSubject(2, 1)).toBe('Your top 2 new job matches today, and 1 follow-up due')
+    expect(digestSubject(0, 3)).toBe('3 follow-ups due today')
+    expect(digestSubject(1, 0)).toBe('Your top 1 new job match today')
+  })
+
+  test('lists follow-ups even with no new matches', () => {
+    const { html, text } = buildDigest({ firstName: 'Sam', siteUrl: '', jobs: [], followUps: [followUp] })
+    expect(html).toContain('Follow-ups due')
+    expect(html).toContain('Backend Developer · Yoco')
+    expect(text).toContain('Backend Developer at Yoco')
+  })
+
+  test('escapes a follow-up title', () => {
+    const { html } = buildDigest({ firstName: 'Sam', siteUrl: '', jobs: [], followUps: [{ ...followUp, title: '<img src=x>' }] })
+    expect(html).not.toContain('<img')
   })
 })

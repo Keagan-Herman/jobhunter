@@ -58,4 +58,6 @@ export type Job = {
     salary_currency?: string | null
     salary_period?: string | null
     description_is_snippet?: boolean | null
+    outcome?: 'offer' | 'rejected' | 'ghosted' | 'withdrew' | null
+    applied_at?: string | null
 }
