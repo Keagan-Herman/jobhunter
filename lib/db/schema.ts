@@ -219,6 +219,20 @@ export const devices = sqliteTable('devices', {
   created_at: text('created_at').default(sql`CURRENT_TIMESTAMP`),
 });
 
+// One row per phone per day the morning notification was sent (or is being sent). Created by migration 7.
+// The unique (device_id, shortlist_date) index stops a second send the same day.
+export const pushLog = sqliteTable('push_log', {
+  id: text('id').primaryKey(),
+  user_id: text('user_id').notNull(),
+  device_id: text('device_id').notNull(),
+  shortlist_date: text('shortlist_date').notNull(),
+  status: text('status').notNull(), // sending, sent, error, delivered, failed
+  ticket_id: text('ticket_id'),
+  error: text('error'),
+  receipt_checked_at: text('receipt_checked_at'),
+  created_at: text('created_at').notNull(),
+});
+
 // Relations
 export const jobFeedbackRelations = relations(jobFeedback, ({ one }) => ({
   job: one(jobs, {

@@ -164,6 +164,7 @@ export async function deleteAccount(userId: string, email: string): Promise<void
   const statements = [
     // Child rows first, so this works whether or not SQLite enforces the foreign keys.
     { sql: 'DELETE FROM shortlist_items WHERE user_id = ?', args: [userId] },
+    { sql: 'DELETE FROM push_log WHERE user_id = ?', args: [userId] },
     { sql: 'DELETE FROM devices WHERE user_id = ?', args: [userId] },
     { sql: 'DELETE FROM interview_outcomes WHERE user_id = ?', args: [userId] },
     { sql: 'DELETE FROM learned_signals WHERE user_id = ?', args: [userId] },
