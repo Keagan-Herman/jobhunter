@@ -327,6 +327,26 @@ export const MIGRATIONS: Migration[] = [
       await client.execute('CREATE INDEX IF NOT EXISTS devices_user_idx ON devices(user_id)')
     },
   },
+  {
+    id: 7,
+    name: 'push log for the morning notification',
+    run: async () => {
+      await client.execute(`CREATE TABLE IF NOT EXISTS push_log (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        device_id TEXT NOT NULL,
+        shortlist_date TEXT NOT NULL,
+        status TEXT NOT NULL,
+        ticket_id TEXT,
+        error TEXT,
+        receipt_checked_at TEXT,
+        created_at TEXT NOT NULL
+      )`)
+      await client.execute('CREATE UNIQUE INDEX IF NOT EXISTS push_log_device_day_idx ON push_log(device_id, shortlist_date)')
+      await client.execute('CREATE INDEX IF NOT EXISTS push_log_user_day_idx ON push_log(user_id, shortlist_date)')
+      await client.execute('CREATE INDEX IF NOT EXISTS push_log_receipts_idx ON push_log(status, receipt_checked_at)')
+    },
+  },
 ];
 
 async function runMigrations(): Promise<void> {

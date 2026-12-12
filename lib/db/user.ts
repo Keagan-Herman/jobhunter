@@ -3,7 +3,7 @@ import { cookies, headers } from 'next/headers';
 import { db, initDb } from './index';
 import {
   profiles, jobs, jobFeedback, coverLetters, coverLetterPatterns, learnedSignals, interviewOutcomes,
-  shortlistItems, devices
+  shortlistItems, devices, pushLog
 } from './schema';
 import { eq } from 'drizzle-orm';
 import { authEnabled, getAuth } from '@/lib/auth';
@@ -91,6 +91,7 @@ export async function claimGuestProfile(account: SignedInAccount, guestId: strin
     db.update(interviewOutcomes).set({ user_id: account.id }).where(eq(interviewOutcomes.user_id, guestId)),
     db.update(shortlistItems).set({ user_id: account.id }).where(eq(shortlistItems.user_id, guestId)),
     db.update(devices).set({ user_id: account.id }).where(eq(devices.user_id, guestId)),
+    db.update(pushLog).set({ user_id: account.id }).where(eq(pushLog.user_id, guestId)),
     db.delete(profiles).where(eq(profiles.id, guestId)),
   ]);
 }

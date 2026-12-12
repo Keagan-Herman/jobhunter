@@ -96,7 +96,7 @@ GITHUB_CLIENT_SECRET=
 
 ### Daily shortlist
 
-`vercel.json` runs `/api/cron/daily` at 04:00 UTC (06:00 in South Africa). For each profile with an email and Email Updates on, it scans, builds the day's shortlist (up to 5 of the best scored matches not shown on an earlier day, from the last 7 days, at or above the person's minimum score, 60 by default) and emails it, plus up to 5 applications whose follow-up is due. A day with neither sends nothing. The phone app shows the same stored shortlist.
+`vercel.json` runs `/api/cron/daily` at 04:00 UTC (06:00 in South Africa). For each profile with an email and Email Updates on, it scans, builds the day's shortlist (up to 5 of the best scored matches not shown on an earlier day, from the last 7 days, at or above the person's minimum score, 60 by default) and emails it, plus up to 5 applications whose follow-up is due. A day with neither sends nothing. The phone app shows the same stored shortlist. People with the phone notification on and a phone registered are included too: each phone gets one notification a day when the shortlist has a job still to swipe (Expo push, logged in `push_log`; the next run reads Expo's receipts and stops sending to phones that uninstalled the app). Optional `EXPO_ACCESS_TOKEN`: set it if you turn on enhanced push security in Expo.
 
 - `CRON_SECRET` must be set; Vercel sends it as a Bearer token. Without it the route refuses every call.
 - Only addresses listed in `DIGEST_EMAILS` (comma separated) are scanned and emailed. This keeps the daily scan's AI and email costs to the people you choose.
