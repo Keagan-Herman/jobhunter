@@ -63,12 +63,31 @@ npm run dev
 
 The SQLite database is created automatically at `data/jobhunter.sqlite` on first run.
 
+### Accounts
+
+Sign-in uses [Better Auth](https://www.better-auth.com) with a 6-digit code emailed through Resend (no passwords). Accounts are off until `BETTER_AUTH_SECRET` is set; without it the app works as before, with guest profiles only.
+
+```env
+BETTER_AUTH_SECRET=   # at least 32 random characters: openssl rand -base64 32
+BETTER_AUTH_URL=      # the site's address, e.g. https://jobhunter.example.com (optional, recommended)
+```
+
+- Guests can still use the app without an account. The first time someone signs in, the guest profile on that browser (jobs, scores, feedback, cover letters) moves into their account.
+- Locally, the guest profile is `local-user`, so signing in on your laptop carries your local data over.
+- Sign-in codes go out through `RESEND_FROM`. With the default `onboarding@resend.dev` sender, Resend only delivers to your own Resend account email, so other people can't sign in until `RESEND_FROM` uses a verified domain.
+- The auth tables (`auth_user`, `auth_session`, `auth_account`, `auth_verification`, `auth_rate_limit`) are created by `initDb()`. A signed-in person's `profiles.id` is their `auth_user.id`.
+- The `@better-auth/expo` plugin is on, so the planned phone app can sign in against the same server (`APP_SCHEME`, default `jobhunter://`).
+
+### Analytics
+
+`<Analytics />` from `@vercel/analytics` records page views, plus three events: `signed_in`, `scan_completed` and `job_applied`. Turn on Web Analytics for the project in Vercel to see them.
+
 ### Daily shortlist
 
 `vercel.json` runs `/api/cron/daily` at 04:00 UTC (06:00 in South Africa). For each profile with an email and Email Updates on, it scans and then emails the top 5 new matches scored 60 or more.
 
 - `CRON_SECRET` must be set; Vercel sends it as a Bearer token. Without it the route refuses every call.
-- Only addresses listed in `DIGEST_EMAILS` (comma separated) are scanned and emailed. Until JobHunter has logins, this stops demo visitors from sending mail to any address.
+- Only addresses listed in `DIGEST_EMAILS` (comma separated) are scanned and emailed. This keeps the daily scan's AI and email costs to the people you choose.
 - `RESEND_FROM` must use a domain verified in Resend. Without it, mail comes from `onboarding@resend.dev`, which Resend only delivers to the email on your own Resend account.
 - On Vercel Hobby a cron runs once a day and a function stops after 60 seconds, so each run serves one or two people, oldest scan first.
 - Add company career pages in your profile, one per line: `greenhouse:company`, `lever:company`, or the board's link.
@@ -77,7 +96,7 @@ The SQLite database is created automatically at `data/jobhunter.sqlite` on first
 
 The Vercel deployment is a portfolio demo, not a multi-user product.
 
-- Each visitor gets a private profile through an httpOnly cookie, so nobody sees anyone else's jobs. There is no login, and data may be reset.
+- Each guest gets a private profile through an httpOnly cookie that lasts 30 days, so nobody sees anyone else's jobs. Signing in keeps the data for good and makes it available on any device.
 - Vercel instances have a private, read-only filesystem, so the demo stores data in Turso (hosted SQLite) via `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without them it falls back to a per-instance temp file that loses data between requests.
 - All visitors share one Groq key. A scan scores at most 12 jobs (best stack match first), and the rest are scored on the next scan. Heavy use can hit Groq rate limits, and Recalibrate rescores anything left unscored.
 
