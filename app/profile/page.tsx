@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
+import { ScoreCheck } from '@/components/profile/ScoreCheck'
 
 const TONE_OPTIONS = [
   { value: 'professional', label: 'Professional' },
@@ -376,6 +377,8 @@ export default function ProfilePage() {
             </div>
           </div>
         </div>
+
+        <ScoreCheck />
       </main>
 
       <footer className="sticky bottom-0 z-40 mt-10 bg-surface-1 border-t border-line">

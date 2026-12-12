@@ -106,6 +106,7 @@ The Vercel deployment is a portfolio demo, not a multi-user product.
 - Each guest gets a private profile through an httpOnly cookie that lasts 30 days, so nobody sees anyone else's jobs. Signing in keeps the data for good and makes it available on any device.
 - Vercel instances have a private, read-only filesystem, so the demo stores data in Turso (hosted SQLite) via `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without them it falls back to a per-instance temp file that loses data between requests.
 - All visitors share one Groq key. A scan scores at most 12 jobs (best stack match first), and the rest are scored on the next scan. Heavy use can hit Groq rate limits, and Recalibrate rescores anything left unscored.
+- Daily limits protect the shared keys. Each person gets 3 scans, 3 recalibrations, 10 cover letters and 5 CV uploads a day, and the whole site has its own daily caps (150 scans, 150 recalibrations, 300 cover letters, 100 CV uploads), because a guest can clear their cookie and come back as someone new. Counts reset at midnight UTC. Change them with `LIMIT_SCAN_PER_DAY`, `LIMIT_RESCORE_PER_DAY`, `LIMIT_COVER_LETTER_PER_DAY`, `LIMIT_PARSE_CV_PER_DAY` and the matching `SITE_LIMIT_..._PER_DAY`. Signed-in emails in `UNLIMITED_EMAILS` (comma separated) skip the personal limit. `USAGE_LIMITS=off` turns limits off. They never apply when running locally, and the daily email scan doesn't count.
 
 ## Development
 

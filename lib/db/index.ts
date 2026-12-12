@@ -17,7 +17,7 @@ function resolveDatabaseUrl(): string {
   return pathToFileURL(path.join(dataDir, 'jobhunter.sqlite')).href;
 }
 
-const client = createClient({
+export const client = createClient({
   url: resolveDatabaseUrl(),
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
@@ -81,6 +81,9 @@ const SCHEMA_STATEMENTS = `
       matched_skills TEXT,
       missing_skills TEXT,
       dealbreakers TEXT,
+      salary_currency TEXT,
+      salary_period TEXT,
+      description_is_snippet INTEGER,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
       UNIQUE(user_id, external_id)
@@ -212,27 +215,71 @@ const SCHEMA_STATEMENTS = `
 // Runs once per server instance. A failed attempt is not cached so the next request retries.
 let ready: Promise<unknown> | undefined;
 
-// There is no migration tool, so columns added after a database was created (for example the hosted
-// Turso database) are added here. Each step is safe to run on every cold start.
-const ADDED_COLUMNS: Record<string, string[]> = {
-  jobs: ['matched_skills', 'missing_skills', 'dealbreakers'],
-  profiles: ['career_boards'],
-};
+// Numbered migrations for databases that already exist (for example the hosted Turso database).
+// A new database gets every table from SCHEMA_STATEMENTS above; each migration is also written so it
+// is safe to run again, so a half-finished run or a fresh database never fails. Add new steps at the
+// end with the next number, and never edit or reorder a step that has shipped.
+type Migration = { id: number; name: string; run: () => Promise<void> };
 
-async function upgradeExistingTables(): Promise<void> {
-  for (const [table, columns] of Object.entries(ADDED_COLUMNS)) {
-    const info = await client.execute(`PRAGMA table_info(${table})`);
-    const existing = new Set(info.rows.map(row => String(row.name)));
-    for (const column of columns.filter(c => !existing.has(c))) {
-      await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
-    }
+async function addColumns(table: string, columns: Record<string, string>): Promise<void> {
+  const info = await client.execute(`PRAGMA table_info(${table})`);
+  const existing = new Set(info.rows.map(row => String(row.name)));
+  for (const [column, type] of Object.entries(columns)) {
+    if (!existing.has(column)) await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
-  // Failed scores used to be saved as 50, which looked like a real "fair fit". They are now "not scored".
-  await client.execute('UPDATE jobs SET score = NULL WHERE score_is_fallback = 1 AND score IS NOT NULL');
+}
+
+export const MIGRATIONS: Migration[] = [
+  {
+    id: 1,
+    name: 'skill lists, career boards, clear fake 50 scores',
+    run: async () => {
+      await addColumns('jobs', { matched_skills: 'TEXT', missing_skills: 'TEXT', dealbreakers: 'TEXT' });
+      await addColumns('profiles', { career_boards: 'TEXT' });
+      // Failed scores used to be saved as 50, which looked like a real "fair fit". They are now "not scored".
+      await client.execute('UPDATE jobs SET score = NULL WHERE score_is_fallback = 1 AND score IS NOT NULL');
+    },
+  },
+  {
+    id: 2,
+    name: 'salary currency and period, snippet flag',
+    run: () => addColumns('jobs', { salary_currency: 'TEXT', salary_period: 'TEXT', description_is_snippet: 'INTEGER' }),
+  },
+  {
+    id: 3,
+    name: 'daily usage counts',
+    run: async () => {
+      await client.execute(`CREATE TABLE IF NOT EXISTS usage_counts (
+        subject TEXT NOT NULL,
+        day TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        count INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (subject, day, kind)
+      )`);
+    },
+  },
+];
+
+async function runMigrations(): Promise<void> {
+  await client.execute(`CREATE TABLE IF NOT EXISTS schema_migrations (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    applied_at INTEGER NOT NULL
+  )`);
+  const done = await client.execute('SELECT id FROM schema_migrations');
+  const applied = new Set(done.rows.map(row => Number(row.id)));
+  for (const migration of MIGRATIONS) {
+    if (applied.has(migration.id)) continue;
+    await migration.run();
+    await client.execute({
+      sql: 'INSERT OR IGNORE INTO schema_migrations (id, name, applied_at) VALUES (?, ?, ?)',
+      args: [migration.id, migration.name, Date.now()],
+    });
+  }
 }
 
 export async function initDb(): Promise<void> {
-  ready ??= client.batch(SCHEMA_STATEMENTS, 'write').then(upgradeExistingTables).catch(err => {
+  ready ??= client.batch(SCHEMA_STATEMENTS, 'write').then(runMigrations).catch(err => {
     ready = undefined;
     throw err;
   });

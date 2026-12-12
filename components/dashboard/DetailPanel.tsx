@@ -3,6 +3,7 @@ import { Job } from '@/types'
 import { OverviewTab } from './detail/OverviewTab'
 import { LetterTab } from './detail/LetterTab'
 import { TrackingTab } from './detail/TrackingTab'
+import { currencySymbol, normalisePeriod } from '@/lib/salary'
 
 type Tab = 'overview' | 'letter' | 'tracking'
 
@@ -88,7 +89,10 @@ export function DetailPanel({
   const currencyMap: Record<string, string> = {
     za: 'R', gb: '£', us: '$', au: '$', ca: '$', de: '€', nl: '€'
   }
-  const currency = currencyMap[country] || 'R'
+  // The job's own currency when the source gave one; older jobs fall back to the profile's country
+  const currency = currencySymbol(job.salary_currency) || currencyMap[country] || 'R'
+  const salaryPeriod = normalisePeriod(job.salary_period)
+  const periodLabel = salaryPeriod === 'month' ? 'per month' : salaryPeriod === 'hour' ? 'per hour' : salaryPeriod === 'year' ? 'per year' : null
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(coverLetter)
@@ -250,11 +254,14 @@ export function DetailPanel({
 
         <div className="flex items-center justify-between gap-6 flex-wrap relative z-10">
             {job.salary_min && job.salary_max ? (
-              <SalarySpectrum min={job.salary_min} max={job.salary_max} currency={currency} />
+              <div className="space-y-1">
+                <SalarySpectrum min={job.salary_min} max={job.salary_max} currency={currency} />
+                {periodLabel && <span className="text-[11px] font-sans text-ink-muted">{periodLabel}</span>}
+              </div>
             ) : (job.salary_min || job.salary_max) && (
               <div className="text-[14px] font-bold text-info font-mono bg-[#2b6777]/5 border border-[#2b6777]/20 px-6 py-2.5 rounded-sm tracking-tight flex items-center gap-3">
                 <div className="w-2 h-2 bg-[#2b6777] animate-pulse" />
-                {currency}{(job.salary_min || job.salary_max || 0).toLocaleString()} <span className="text-[10px] text-ink-muted uppercase tracking-widest ml-2">Base Est.</span>
+                {currency}{(job.salary_min || job.salary_max || 0).toLocaleString()} <span className="text-[10px] text-ink-muted uppercase tracking-widest ml-2">{periodLabel || 'Base Est.'}</span>
               </div>
             )}
 

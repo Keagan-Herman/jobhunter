@@ -1,6 +1,7 @@
 import { withTimeout } from '@/lib/timeout'
 import { getCountryName } from '@/lib/matching'
 import type { RawJob } from './types'
+import { currencyForCountry, normaliseCurrency, normalisePeriod } from '@/lib/salary'
 import { mapGreenhouse, mapLever, type Board } from './career-pages-parse'
 
 interface AdzunaJob {
@@ -35,7 +36,12 @@ export async function fetchAdzunaJobs(term: string, country: string, remoteOnly:
       salary_min: job.salary_min || null,
       salary_max: job.salary_max || null,
       url: job.redirect_url,
-      source: 'adzuna'
+      source: 'adzuna',
+      // Adzuna reports annual salaries in the searched country's currency, and its API only
+      // returns a short snippet of each description.
+      salary_currency: job.salary_min || job.salary_max ? currencyForCountry(country) : null,
+      salary_period: job.salary_min || job.salary_max ? 'year' as const : null,
+      description_is_snippet: true,
     }))
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
@@ -53,6 +59,8 @@ interface JSearchJob {
   job_description: string
   job_min_salary: number | null
   job_max_salary: number | null
+  job_salary_currency?: string | null
+  job_salary_period?: string | null
   job_apply_link: string
 }
 
@@ -85,7 +93,10 @@ export async function fetchJSearchTerm(term: string, country: string, remoteOnly
       salary_min: job.job_min_salary || null,
       salary_max: job.job_max_salary || null,
       url: job.job_apply_link,
-      source: 'jsearch'
+      source: 'jsearch',
+      salary_currency: normaliseCurrency(job.job_salary_currency),
+      salary_period: normalisePeriod(job.job_salary_period),
+      description_is_snippet: false,
     }))
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
