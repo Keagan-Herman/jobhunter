@@ -4,6 +4,7 @@ import { eq, and } from 'drizzle-orm';
 import { generateContent } from '@/lib/groq'
 import { NextResponse } from 'next/server'
 import { ensureLocalUser } from '@/lib/db/user';
+import { takeDailyLimit } from '@/lib/usage';
 import { v4 as uuidv4 } from 'uuid';
 
 export async function POST(request: Request) {
@@ -20,6 +21,11 @@ export async function POST(request: Request) {
       }
     });
     if (!coverLetter) return NextResponse.json({ error: 'Cover letter not found' }, { status: 404 })
+
+    if (outcome === 'interviewed') {
+      const quota = await takeDailyLimit(userId, 'cover_letter')
+      if (!quota.allowed) return NextResponse.json({ error: quota.message }, { status: 429 })
+    }
 
     await db.update(coverLetters)
       .set({ outcome })

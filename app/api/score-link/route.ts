@@ -33,10 +33,15 @@ export async function POST(req: Request) {
     const description = text(body.description, MAX_PASTE_CHARS)
 
     let job: RawJob | null
+    let quotaTaken = false
     if (description) {
       job = jobFromText({ description, title: text(body.title, 200), company: text(body.company, 200), url })
       if (!job) return NextResponse.json({ success: false, error: 'Paste the full job description (at least a few sentences).' }, { status: 400 })
     } else if (url) {
+      // Before the fetch, so pasted links can't be used to make the server fetch without limit
+      const earlyQuota = await takeDailyLimit(userId, 'score_link')
+      if (!earlyQuota.allowed) return NextResponse.json({ success: false, error: earlyQuota.message }, { status: 429 })
+      quotaTaken = true
       try {
         job = await fetchLinkedJob(url)
       } catch (err) {
@@ -52,8 +57,10 @@ export async function POST(req: Request) {
     })
     if (existing) return NextResponse.json({ success: true, existing: true, job: existing })
 
-    const quota = await takeDailyLimit(userId, 'score_link')
-    if (!quota.allowed) return NextResponse.json({ success: false, error: quota.message }, { status: 429 })
+    if (!quotaTaken) {
+      const quota = await takeDailyLimit(userId, 'score_link')
+      if (!quota.allowed) return NextResponse.json({ success: false, error: quota.message }, { status: 429 })
+    }
 
     const { profileText, profileData } = await getUserProfile(userId)
     const [feedbackContext, learnedSignals] = await Promise.all([getUserFeedbackContext(userId), getLearnedSignals(userId)])

@@ -27,6 +27,11 @@ export function POST(request: Request, context: { params: Promise<{ id: string }
       return json({ result, job: fresh ? jobSummary(fresh) : null })
     }
 
+    // Saving or skipping would reset a job that is already being pursued, and an undo could not bring it back.
+    if ((input.action === 'save' || input.action === 'skip') && (job.status === 'applied' || job.status === 'interviewing')) {
+      return problem(409, 'in_progress', 'This job is already being pursued, so it was left as it is.')
+    }
+
     const earlier = await findDecision(userId, input.clientId)
     if (earlier) {
       if (earlier.job_id !== id) return problem(409, 'client_id_reused', 'That client_id was already used for another job.')
