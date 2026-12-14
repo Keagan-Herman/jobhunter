@@ -63,9 +63,10 @@ async function resolveGuestId(): Promise<string> {
 // First sign-in: the account takes over this browser's guest profile, so jobs, scores, feedback and
 // cover letters carry over. An account that already has a profile is left as it is, so signing in on a
 // shared browser never mixes two people's data. Safe to run twice at once: every step is idempotent.
-export async function claimGuestProfile(account: SignedInAccount, guestId: string | null): Promise<void> {
+// Returns true only when the guest's data was moved, so the caller knows the guest cookie is spent.
+export async function claimGuestProfile(account: SignedInAccount, guestId: string | null): Promise<boolean> {
   const existing = await db.query.profiles.findFirst({ where: eq(profiles.id, account.id) });
-  if (existing) return;
+  if (existing) return false;
 
   const guest = guestId ? await db.query.profiles.findFirst({ where: eq(profiles.id, guestId) }) : undefined;
   if (!guest || !guestId) {
@@ -77,7 +78,7 @@ export async function claimGuestProfile(account: SignedInAccount, guestId: strin
       skills: [],
       search_terms: [],
     }).onConflictDoNothing();
-    return;
+    return false;
   }
 
   await db.batch([
@@ -94,6 +95,7 @@ export async function claimGuestProfile(account: SignedInAccount, guestId: strin
     db.update(pushLog).set({ user_id: account.id }).where(eq(pushLog.user_id, guestId)),
     db.delete(profiles).where(eq(profiles.id, guestId)),
   ]);
+  return true;
 }
 
 async function resolveUserId(): Promise<string> {
@@ -101,8 +103,10 @@ async function resolveUserId(): Promise<string> {
   if (!account) return resolveGuestId();
 
   const guestId = await existingGuestId();
-  await claimGuestProfile(account, guestId);
-  if (guestId && guestId !== LOCAL_USER_ID) {
+  const claimed = await claimGuestProfile(account, guestId);
+  // Keep the cookie when the account already had a profile: the guest's data was not moved, and dropping
+  // the cookie would strand it.
+  if (claimed && guestId && guestId !== LOCAL_USER_ID) {
     try {
       // The guest profile now belongs to the account; signing out starts a fresh guest.
       (await cookies()).delete(VISITOR_COOKIE);

@@ -213,6 +213,46 @@ const SCHEMA_STATEMENTS = `
       key TEXT NOT NULL UNIQUE,
       count INTEGER NOT NULL,
       last_request INTEGER NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS usage_counts (
+      subject TEXT NOT NULL,
+      day TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      count INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (subject, day, kind)
+    );
+
+    CREATE TABLE IF NOT EXISTS shortlist_items (
+      user_id TEXT NOT NULL,
+      job_id TEXT NOT NULL,
+      shortlist_date TEXT NOT NULL,
+      rank INTEGER NOT NULL,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (user_id, shortlist_date, job_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS devices (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      expo_push_token TEXT NOT NULL UNIQUE,
+      platform TEXT NOT NULL,
+      app_version TEXT,
+      last_seen_at TEXT,
+      disabled_at TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS push_log (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      device_id TEXT NOT NULL,
+      shortlist_date TEXT NOT NULL,
+      status TEXT NOT NULL,
+      ticket_id TEXT,
+      error TEXT,
+      receipt_checked_at TEXT,
+      created_at TEXT NOT NULL
     )
   `
   .split(';')
