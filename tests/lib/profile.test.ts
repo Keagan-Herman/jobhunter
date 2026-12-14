@@ -98,6 +98,90 @@ describe('profile utilities', () => {
     })
   })
 
+  describe('extractStack word boundaries', () => {
+    const prose = 'We offer a good salary and interest in clean code. Our JavaScript team works through Google Cloud, responsive design and an excellent culture, from shared office space. Express your ideas.'
+
+    test('does not read "good" as Go', () => {
+      expect(extractStack(prose)).not.toContain('Go')
+    })
+
+    test('does not read "JavaScript" as Java', () => {
+      expect(extractStack(prose)).not.toContain('Java')
+    })
+
+    test('does not read "through" as HR', () => {
+      expect(extractStack(prose)).not.toContain('HR')
+    })
+
+    test('does not read "interest" as REST', () => {
+      expect(extractStack(prose)).not.toContain('REST')
+    })
+
+    test('does not read "clean" as Lean', () => {
+      expect(extractStack(prose)).not.toContain('Lean')
+    })
+
+    test('does not read "excellent" as Excel', () => {
+      expect(extractStack(prose)).not.toContain('Excel')
+    })
+
+    test('does not read "Express your ideas" as Express', () => {
+      expect(extractStack(prose)).not.toContain('Express')
+    })
+
+    test('finds only JavaScript in ordinary prose', () => {
+      expect(extractStack(prose)).toEqual(['JavaScript'])
+    })
+
+    test('does not read "react to" as React', () => {
+      expect(extractStack('You will react to customer feedback')).not.toContain('React')
+    })
+
+    test('finds C# next to .NET', () => {
+      expect(extractStack('C#/.NET developer')).toContain('C#')
+    })
+
+    test('finds .NET next to C#', () => {
+      expect(extractStack('C#/.NET developer')).toContain('.NET')
+    })
+
+    test('finds Go in a skills list', () => {
+      expect(extractStack('Skills: Go, Docker, Kubernetes')).toContain('Go')
+    })
+
+    test('finds Go written as Golang', () => {
+      expect(extractStack('Strong Golang experience')).toContain('Go')
+    })
+
+    test('finds Express in a stack list', () => {
+      expect(extractStack('Node.js, Express, MongoDB')).toContain('Express')
+    })
+
+    test('finds Lean when it means lean manufacturing', () => {
+      expect(extractStack('Experience with lean manufacturing')).toContain('Lean')
+    })
+
+    test('finds PostgreSQL written as Postgres', () => {
+      expect(extractStack('We run Postgres on RDS')).toContain('PostgreSQL')
+    })
+  })
+
+  describe('calculateStackOverlap with differently written skills', () => {
+    test('treats NodeJS, Postgres and c# as the same skills as the job', () => {
+      expect(calculateStackOverlap(['Node.js', 'PostgreSQL', 'C#'], ['NodeJS', 'Postgres', 'c#'])).toBe(100)
+    })
+  })
+
+  describe('detectSeniority word boundaries', () => {
+    test('does not read "Leading" as lead', () => {
+      expect(detectSeniority('Leading Edge Developer')).toBe('mid')
+    })
+
+    test('does not read "Overhead" as head', () => {
+      expect(detectSeniority('Overhead Crane Operator')).toBe('mid')
+    })
+  })
+
   describe('getCountryName', () => {
     test('returns correct country name', () => {
       expect(getCountryName('za')).toBe('South Africa')

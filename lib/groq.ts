@@ -49,3 +49,32 @@ export async function* streamContent(prompt: string): AsyncGenerator<string> {
     if (content) yield content
   }
 }
+// Structured output: Groq constrains the model to this JSON Schema (strict mode), so the reply always parses.
+// Strict mode needs every property listed in `required` and `additionalProperties: false`.
+export async function generateJson<T>(prompt: string, name: string, schema: Record<string, unknown>): Promise<T> {
+  return withRetry(
+    async () => {
+      const response = await withTimeout(
+        groq.chat.completions.create({
+          model: FAST_MODEL,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.2,
+          max_tokens: 1500,
+          reasoning_effort: 'low',
+          response_format: {
+            type: 'json_schema',
+            json_schema: { name, schema, strict: true }
+          }
+        }),
+        15000,
+        'Groq structured call'
+      )
+      const content = response.choices[0]?.message?.content
+      if (!content) throw new Error('Empty response from Groq')
+      return JSON.parse(content) as T
+    },
+    3,
+    1000,
+    'generateJson'
+  )
+}

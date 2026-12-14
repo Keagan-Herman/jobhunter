@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { withTimeout } from '@/lib/timeout'
 import { extractText } from 'unpdf'
 import { ensureLocalUser } from '@/lib/db/user';
+import { takeDailyLimit } from '@/lib/usage'
 
 function cleanPdfText(text: string): string {
   return text
@@ -21,7 +22,11 @@ function coerceToArray(value: unknown): string[] {
 
 export async function POST(request: Request) {
   try {
-    await ensureLocalUser();
+    const userId = await ensureLocalUser();
+    const quota = await takeDailyLimit(userId, 'parse_cv')
+    if (!quota.allowed) {
+      return NextResponse.json({ error: quota.message }, { status: 429 })
+    }
     return await handleParseCV(request)
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)

@@ -25,7 +25,10 @@ describe('scoreCache', () => {
       score: 85,
       reason: 'Good match',
       stack: ['React'],
-      score_is_fallback: false
+      score_is_fallback: false,
+      matched_skills: [],
+      missing_skills: [],
+      dealbreakers: []
     })
   })
 

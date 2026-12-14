@@ -15,6 +15,9 @@ export type Profile = {
     cover_letter_length: string | null
     career_context: string | null
     last_scan_at: string | null
+    email?: string | null
+    email_notifications?: boolean | null
+    career_boards?: string[] | null
 }
 
 export type Job = {
@@ -49,4 +52,12 @@ export type Job = {
     cover_letter_id?: string
     culture_fit?: string
     interview_prep?: string
+    matched_skills?: string[] | null
+    missing_skills?: string[] | null
+    dealbreakers?: string[] | null
+    salary_currency?: string | null
+    salary_period?: string | null
+    description_is_snippet?: boolean | null
+    outcome?: 'offer' | 'rejected' | 'ghosted' | 'withdrew' | null
+    applied_at?: string | null
 }
