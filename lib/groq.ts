@@ -79,7 +79,7 @@ export async function generateJson<T>(
   prompt: string,
   name: string,
   schema: Record<string, unknown>,
-  options: { deadline?: number } = {}
+  options: { deadline?: number; model?: 'fast' | 'large' } = {}
 ): Promise<T> {
   // The SDK's own retries are off here: they would wait out rate limits without knowing the deadline.
   // With a deadline (a scan inside a 60s function), each attempt only gets the time left and a
@@ -88,7 +88,7 @@ export async function generateJson<T>(
     async (timeoutMs) => {
       const response = await withTimeout(
         groq.chat.completions.create({
-          model: FAST_MODEL,
+          model: options.model === 'large' ? MODEL : FAST_MODEL,
           messages: [{ role: 'user', content: prompt }],
           temperature: 0.2,
           max_tokens: 1500,

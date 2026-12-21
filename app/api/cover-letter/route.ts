@@ -57,14 +57,18 @@ Incorporate these patterns naturally into this cover letter.
   `.trim()
 }
 
-// Claims in words that the profile doesn't back are trimmed or removed. If the check itself can't run
+// Claims in words that the profile doesn't back are trimmed or removed. The larger model does the check,
+// because on the live site the fast one passed made-up results as supported. If the check can't run
 // (rate limit, timeout), the letter still goes out: its figures were already checked above.
 async function factCheck(letter: string, profile: string, sources: string[], deadline: number): Promise<string> {
   try {
     const result = await generateJson<{ unsupported: UnsupportedClaim[] }>(
-      factCheckPrompt(letter, profile), 'letter_fact_check', FACT_CHECK_SCHEMA, { deadline }
+      factCheckPrompt(letter, profile), 'letter_fact_check', FACT_CHECK_SCHEMA, { deadline, model: 'large' }
     )
-    if (!result.unsupported?.length) return letter
+    if (!result.unsupported?.length) {
+      console.log('[cover-letter] fact-check found nothing to trim')
+      return letter
+    }
     console.log(`[cover-letter] fact-check trimmed ${result.unsupported.length} claim(s): ${result.unsupported.map(c => c.claim).join('; ').slice(0, 200)}`)
     return applyFactCheck(letter, result.unsupported, sources) || letter
   } catch (err: unknown) {
