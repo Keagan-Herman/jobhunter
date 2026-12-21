@@ -1,8 +1,10 @@
 import { db } from '@/lib/db';
 import { jobs, profiles, coverLetters, coverLetterPatterns } from '@/lib/db/schema';
 import { eq, and, desc } from 'drizzle-orm';
-import { generateText } from '@/lib/groq'
-import { inventedNumbers, dropSentencesWith } from '@/lib/letter-check'
+import { generateText, generateJson } from '@/lib/groq'
+import {
+  inventedNumbers, dropSentencesWith, applyFactCheck, factCheckPrompt, FACT_CHECK_SCHEMA, type UnsupportedClaim
+} from '@/lib/letter-check'
 import { NextResponse } from 'next/server'
 import { getUserProfile } from '@/lib/profile'
 import { ensureLocalUser } from '@/lib/db/user';
@@ -11,8 +13,10 @@ import { takeDailyLimit } from '@/lib/usage'
 import { focusDescription, fenceUntrusted, UNTRUSTED_NOTE } from '@/lib/job-text'
 
 export const maxDuration = 60
-// Two drafts at most, and both must finish well inside the 60s limit
+// Two drafts at most and a fact-check, all well inside the 60s limit
 const LETTER_BUDGET_MS = 50_000
+// Leave this much for the fact-check before trying a second draft
+const FACT_CHECK_RESERVE_MS = 12_000
 
 async function getUserPreferences(userId: string): Promise<{
   tone: string, length: string, context: string
@@ -51,6 +55,23 @@ ${patterns.map((p) => `- ${p.pattern} (worked for ${p.job_title} at ${p.company}
 
 Incorporate these patterns naturally into this cover letter.
   `.trim()
+}
+
+// Claims in words that the profile doesn't back are trimmed or removed. If the check itself can't run
+// (rate limit, timeout), the letter still goes out: its figures were already checked above.
+async function factCheck(letter: string, profile: string, sources: string[], deadline: number): Promise<string> {
+  try {
+    const result = await generateJson<{ unsupported: UnsupportedClaim[] }>(
+      factCheckPrompt(letter, profile), 'letter_fact_check', FACT_CHECK_SCHEMA, { deadline }
+    )
+    if (!result.unsupported?.length) return letter
+    console.log(`[cover-letter] fact-check trimmed ${result.unsupported.length} claim(s): ${result.unsupported.map(c => c.claim).join('; ').slice(0, 200)}`)
+    return applyFactCheck(letter, result.unsupported, sources) || letter
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err)
+    console.error('[cover-letter] fact-check skipped:', message.slice(0, 120))
+    return letter
+  }
 }
 
 export async function POST(request: Request) {
@@ -138,7 +159,7 @@ Before you answer, check every number in your letter against CANDIDATE DATA and 
     try {
       content = await generateText(prompt, { deadline })
       let invented = inventedNumbers(content, sources)
-      if (invented.length && deadline - Date.now() > 15_000) {
+      if (invented.length && deadline - Date.now() > 15_000 + FACT_CHECK_RESERVE_MS) {
         const retry = await generateText(
           `${prompt}\nYour previous draft used figures that are not in CANDIDATE DATA or the job listing: ${invented.join(', ')}. Write the letter again without any figure that isn't there.`,
           { deadline }
@@ -152,6 +173,7 @@ Before you answer, check every number in your letter against CANDIDATE DATA and 
         console.log(`[cover-letter] removed sentences with invented figures: ${invented.join(', ')}`)
         content = dropSentencesWith(content, invented)
       }
+      content = await factCheck(content, profile, sources, deadline)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
       console.error('[cover-letter] generation failed:', message.slice(0, 120))
