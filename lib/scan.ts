@@ -19,12 +19,14 @@ import { currencyForCountry } from '@/lib/salary'
 // Only the best stack matches get scored per scan; the rest are picked up by the next scan.
 const MAX_SCORED_PER_SCAN = 12
 const SCORE_CONCURRENCY = 4
-const SCORE_DEADLINE_MS = 40_000
+// Scoring stops this long after the scan starts, so fetching, scoring and saving all finish inside
+// Vercel's 60 second limit. Jobs not scored by then are saved as "Not scored" for Recalibrate.
+export const SCAN_SCORING_BUDGET_MS = 42_000
 const MAX_BOARDS_PER_SCAN = 8
 export const SCAN_COOLDOWN_MINUTES = 30
 
 export type ScanResult =
-  | { success: true; found: number; saved: number; skipped: number; deferred: number; scored: number }
+  | { success: true; found: number; saved: number; skipped: number; deferred: number; scored: number; unscored: number }
   | { success: false; status: number; error: string }
 
 export function readBoards(raw: string[] | null | undefined): Board[] {
@@ -43,7 +45,9 @@ export function readBoards(raw: string[] | null | undefined): Board[] {
 
 // One scan for one user: fetch every source, drop duplicates and jobs already saved, score the best
 // matches and save them. Used by the Scan button and by the daily cron.
-export async function runScan(userId: string, options: { ignoreCooldown?: boolean } = {}): Promise<ScanResult> {
+// deadline: epoch ms by which scoring must stop (defaults to SCAN_SCORING_BUDGET_MS from now).
+export async function runScan(userId: string, options: { ignoreCooldown?: boolean; deadline?: number } = {}): Promise<ScanResult> {
+  const deadline = options.deadline ?? Date.now() + SCAN_SCORING_BUDGET_MS
   const { profileText, profileData } = await getUserProfile(userId)
 
   const lastScanAt = profileData?.last_scan_at
@@ -90,7 +94,6 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
     .sort((a, b) => calculateStackOverlap(b.stack, userSkills) - calculateStackOverlap(a.stack, userSkills))
     .slice(0, MAX_SCORED_PER_SCAN)
 
-  const deadline = Date.now() + SCORE_DEADLINE_MS
   const scoreResults = await mapWithLimit(candidates, SCORE_CONCURRENCY, async ({ job, stack }): Promise<ScoreResult> => {
     const cached = await scoreCache.get(userId, job.id)
     if (cached) return cached
@@ -116,14 +119,14 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
       jobSalaryPeriod: job.salary_period ?? null,
       descriptionIsSnippet: job.description_is_snippet ?? false,
       remoteOnly
-    })
+    }, { deadline })
   })
 
-  let saved = 0
-  for (const [index, { job, stack }] of candidates.entries()) {
-    await saveScoredJob(userId, job, stack, scoreResults[index], userSkills)
-    saved++
-  }
+  // One insert for the whole batch: saving row by row to the hosted database took several seconds
+  const rows = candidates.map(({ job, stack }, index) => jobRow(userId, job, stack, scoreResults[index], userSkills))
+  if (rows.length) await db.insert(jobs).values(rows)
+  const saved = rows.length
+  const unscored = scoreResults.filter(r => r.score_is_fallback).length
 
   await db.update(profiles)
     .set({ last_scan_at: new Date().toISOString() })
@@ -133,7 +136,7 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
     id: uuidv4(),
     jobs_found: uniqueResults.length,
     jobs_new: saved,
-    jobs_scored: saved,
+    jobs_scored: saved - unscored,
     status: 'success'
   })
 
@@ -143,15 +146,15 @@ export async function runScan(userId: string, options: { ignoreCooldown?: boolea
     saved,
     skipped: uniqueResults.length - resultsToScore.length,
     deferred: resultsToScore.length - candidates.length,
-    scored: saved
+    scored: saved - unscored,
+    unscored
   }
 }
 
-// Saves one scored listing as a pending job for the user and returns its new id.
-export async function saveScoredJob(userId: string, job: RawJob, stack: string[], result: ScoreResult, userSkills: string[]): Promise<string> {
-  const id = uuidv4()
-  await db.insert(jobs).values({
-    id,
+// The row a scored listing is saved as: a pending job for the user.
+export function jobRow(userId: string, job: RawJob, stack: string[], result: ScoreResult, userSkills: string[]) {
+  return {
+    id: uuidv4(),
     user_id: userId,
     external_id: job.id,
     title: job.title,
@@ -173,11 +176,17 @@ export async function saveScoredJob(userId: string, job: RawJob, stack: string[]
     matched_skills: result.matched_skills,
     missing_skills: result.missing_skills,
     dealbreakers: result.dealbreakers,
-    status: 'pending',
+    status: 'pending' as const,
     source: job.source,
     seniority: detectSeniority(job.title),
     work_style: detectWorkStyle(job.description),
     stack_overlap: calculateStackOverlap(stack, userSkills)
-  })
-  return id
+  }
+}
+
+// Saves one scored listing as a pending job for the user and returns its new id.
+export async function saveScoredJob(userId: string, job: RawJob, stack: string[], result: ScoreResult, userSkills: string[]): Promise<string> {
+  const row = jobRow(userId, job, stack, result, userSkills)
+  await db.insert(jobs).values(row)
+  return row.id
 }

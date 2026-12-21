@@ -13,7 +13,11 @@ import { takeDailyLimit } from '@/lib/usage'
 export const maxDuration = 60
 
 // Recalibrate: score jobs that a scan saved as "not scored", using the same scorer as a new scan.
+// Scoring stops this long after the request starts, leaving time to save inside the 60s limit
+const RESCORE_BUDGET_MS = 45_000
+
 export async function POST() {
+  const deadline = Date.now() + RESCORE_BUDGET_MS
   try {
     const userId = await ensureLocalUser();
 
@@ -60,7 +64,7 @@ export async function POST() {
         // Jobs saved before the snippet flag existed: Adzuna only ever gave snippets
         descriptionIsSnippet: job.description_is_snippet ?? job.source === 'adzuna',
         remoteOnly: profileData?.remote_only || false
-      })
+      }, { deadline })
 
       if (result.score_is_fallback) {
         console.log(`RESCORE FAILED: ${job.title}`)

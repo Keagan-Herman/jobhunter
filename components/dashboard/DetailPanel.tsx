@@ -87,6 +87,16 @@ export function DetailPanel({
   const [offer_amount, setOfferAmount] = useState(job.offer_amount ? String(job.offer_amount) : '')
   const [follow_up_date, setFollowUpDate] = useState(job.follow_up_date ? job.follow_up_date.slice(0, 16) : '')
 
+  // Marking a job applied sets its follow-up date on the server, and the dashboard can snooze it.
+  // Show the new date here (React's "adjust state when a prop changes" pattern); otherwise
+  // Update Tracking would save the stale empty field over it.
+  const [shownDates, setShownDates] = useState({ id: job.id, follow_up: job.follow_up_date, interview: job.interview_date })
+  if (shownDates.id !== job.id || shownDates.follow_up !== job.follow_up_date || shownDates.interview !== job.interview_date) {
+    setShownDates({ id: job.id, follow_up: job.follow_up_date, interview: job.interview_date })
+    setFollowUpDate(job.follow_up_date ? job.follow_up_date.slice(0, 16) : '')
+    setInterviewDate(job.interview_date ? job.interview_date.slice(0, 16) : '')
+  }
+
   const currencyMap: Record<string, string> = {
     za: 'R', gb: '£', us: '$', au: '$', ca: '$', de: '€', nl: '€'
   }

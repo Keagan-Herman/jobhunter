@@ -18,6 +18,7 @@ import { trackEvent } from '@/lib/analytics'
 
 import { Job, Profile } from '@/types'
 import { AllJobsResponse, ScanResponse, RescoreResponse, ProfileResponse } from '@/types/api'
+import { scanMessage, rescoreMessage } from '@/lib/scan-message'
 
 function toRequestErrorMessage(err: unknown, action: string): string {
     if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
@@ -195,11 +196,7 @@ export default function DashboardPage() {
             const data = await res.json() as ScanResponse
             if (res.ok && data.success) {
                 trackEvent('scan_completed', { saved: data.saved })
-                const more = data.deferred ? `, ${data.deferred} more will be scored on the next scan` : ''
-                setNotification({
-                    message: `Found ${data.found} jobs, saved ${data.saved} new${more}`,
-                    type: 'success'
-                })
+                setNotification({ message: scanMessage(data), type: 'success' })
                 await fetchJobs()
             } else {
                 setNotification({ message: data.error || 'Scan failed', type: 'error' })
@@ -221,8 +218,8 @@ export default function DashboardPage() {
             const data = await res.json() as RescoreResponse
             if (data.success) {
                 setNotification({
-                    message: `Rescored ${data.rescored} jobs`,
-                    type: 'success'
+                    message: rescoreMessage(data.rescored, data.remaining),
+                    type: data.rescored === 0 && (data.remaining ?? 0) > 0 ? 'error' : 'success'
                 })
                 await fetchJobs()
             } else {
@@ -500,6 +497,8 @@ export default function DashboardPage() {
                         message={notification.message}
                         type={notification.type}
                         onClose={handleCloseNotification}
+                        // Errors and longer scan notes stay up long enough to read
+                        duration={notification.type === 'error' || notification.message.length > 80 ? 12000 : 5000}
                     />
                 )}
 
@@ -530,8 +529,9 @@ export default function DashboardPage() {
 
                     {/* Left column: tabs + search + job list */}
                     <div className={`space-y-8 ${selected ? 'lg:w-[400px] lg:shrink-0' : ''}`}>
-                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-line pb-px">
-                            <div role="tablist" className="flex flex-wrap gap-6 md:gap-8 overflow-x-auto scrollbar-hide">
+                        {/* With a job open the list column is 400px wide, so the search goes under the tabs */}
+                        <div className={`flex flex-col ${selected ? 'lg:gap-2' : 'md:flex-row md:items-end gap-6'} justify-between border-b border-line pb-px`}>
+                            <div role="tablist" className={`flex flex-wrap overflow-x-auto scrollbar-hide ${selected ? 'gap-x-5 gap-y-0' : 'gap-6 md:gap-8'}`}>
                             {TABS.map(tab => (
                                 <button key={tab}
                                         role="tab"
@@ -544,7 +544,7 @@ export default function DashboardPage() {
                             ))}
                             </div>
 
-                            <div className="pb-4 w-full md:w-56">
+                            <div className={`pb-4 w-full ${selected ? '' : 'md:w-56'}`}>
                                 <div className="relative">
                                     <input
                                         ref={searchInputRef}

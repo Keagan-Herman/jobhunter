@@ -9,6 +9,8 @@ export interface ScanResponse {
     success: boolean
     found: number
     saved: number
+    scored?: number
+    unscored?: number
     deferred?: number
     error?: string
 }
@@ -16,6 +18,7 @@ export interface ScanResponse {
 export interface RescoreResponse {
     success: boolean
     rescored: number
+    remaining?: number
     message?: string
     error?: string
 }

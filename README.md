@@ -13,7 +13,7 @@ People running their own job search who want one place to find, rank and track r
 ## Features
 
 - **Job scanning**: fetches live listings from Adzuna, JSearch and any company career pages you add (Greenhouse or Lever), removes duplicate listings, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
-- **CV parsing**: extracts skills, experience, and projects from a PDF resume via `unpdf` + Groq, with a sample CV to try it without uploading your own
+- **CV parsing**: extracts skills, experience, and projects from a PDF (via `unpdf`) or Word `.docx` CV (read in `lib/docx-text.ts`, no extra dependency) + Groq, with a sample CV to try it without uploading your own
 - **Cover letter generation**: context-aware drafts that reference the specific job and your background
 - **Behavioral calibration**: scoring improves as you skip or apply to roles
 - **Application tracking**: status, contacts, interview dates, notes per listing, and a final outcome (offer, rejected, no reply, withdrew) that moves it to Closed
@@ -110,7 +110,7 @@ The Vercel deployment is a portfolio demo, not a multi-user product.
 
 - Each guest gets a private profile through an httpOnly cookie that lasts 30 days, so nobody sees anyone else's jobs. Signing in keeps the data for good and makes it available on any device.
 - Vercel instances have a private, read-only filesystem, so the demo stores data in Turso (hosted SQLite) via `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Without them it falls back to a per-instance temp file that loses data between requests.
-- All visitors share one Groq key. A scan scores at most 12 jobs (best stack match first), and the rest are scored on the next scan. Heavy use can hit Groq rate limits, and Recalibrate rescores anything left unscored.
+- All visitors share one Groq key. A scan saves at most 12 jobs (best stack match first) and scores as many as Groq's rate limit allows in about 40 seconds; the rest are saved as "Not scored" and Recalibrate scores them a minute later. Scoring calls stop retrying once there isn't time left (`lib/deadline-retry.ts`), so a scan always finishes inside Vercel's 60 second limit.
 - Daily limits protect the shared keys. Each person gets 3 scans, 3 recalibrations, 10 cover letters, 5 CV uploads and 10 scored links a day, and the whole site has its own daily caps (150 scans, 150 recalibrations, 300 cover letters, 100 CV uploads, 200 scored links), because a guest can clear their cookie and come back as someone new. Counts reset at midnight UTC. Change them with `LIMIT_SCAN_PER_DAY`, `LIMIT_RESCORE_PER_DAY`, `LIMIT_COVER_LETTER_PER_DAY`, `LIMIT_PARSE_CV_PER_DAY`, `LIMIT_SCORE_LINK_PER_DAY` and the matching `SITE_LIMIT_..._PER_DAY`. Signed-in emails in `UNLIMITED_EMAILS` (comma separated) skip the personal limit. `USAGE_LIMITS=off` turns limits off. They never apply when running locally, and the daily email scan doesn't count.
 
 ## Development

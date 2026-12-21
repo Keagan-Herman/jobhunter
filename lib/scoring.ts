@@ -33,7 +33,8 @@ export interface ScoreInput {
 }
 
 // Shared by a new scan and by Recalibrate, so both score the same way.
-export async function scoreJob(input: ScoreInput): Promise<ScoreResult> {
+// deadline (epoch ms): give up and return "not scored" rather than run past it.
+export async function scoreJob(input: ScoreInput, options: { deadline?: number } = {}): Promise<ScoreResult> {
   const { title, description, stack, profileText, feedbackContext, learnedSignals, userSkills, salaryMin, salaryCurrency, remoteOnly } = input
   const jobSalary = {
     min: input.jobSalaryMin ?? null,
@@ -100,7 +101,7 @@ CORE OBJECTIVES:
 5. culture_fit: a 1-2 sentence insight into company culture and fit.
 6. interview_prep: exactly 2 specific, high-leverage points separated by a newline. No generic advice.
 `
-    const raw = await generateJson<unknown>(prompt, 'job_match', SCORE_SCHEMA)
+    const raw = await generateJson<unknown>(prompt, 'job_match', SCORE_SCHEMA, { deadline: options.deadline })
     return normaliseScoreResult(raw, stack)
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
