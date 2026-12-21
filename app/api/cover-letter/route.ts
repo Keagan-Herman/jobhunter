@@ -3,7 +3,8 @@ import { jobs, profiles, coverLetters, coverLetterPatterns } from '@/lib/db/sche
 import { eq, and, desc } from 'drizzle-orm';
 import { generateText, generateJson } from '@/lib/groq'
 import {
-  inventedNumbers, dropSentencesWith, applyFactCheck, factCheckPrompt, FACT_CHECK_SCHEMA, type UnsupportedClaim
+  inventedNumbers, dropSentencesWith, dropClaimSentences, withoutClaimsNote, factCheckPrompt, FACT_CHECK_SCHEMA,
+  type UnsupportedClaim
 } from '@/lib/letter-check'
 import { NextResponse } from 'next/server'
 import { getUserProfile } from '@/lib/profile'
@@ -17,6 +18,8 @@ export const maxDuration = 60
 const LETTER_BUDGET_MS = 50_000
 // Leave this much for the fact-check before trying a second draft
 const FACT_CHECK_RESERVE_MS = 12_000
+// A rewrite plus a second check needs about this long
+const REWRITE_MIN_MS = 20_000
 
 async function getUserPreferences(userId: string): Promise<{
   tone: string, length: string, context: string
@@ -57,25 +60,27 @@ Incorporate these patterns naturally into this cover letter.
   `.trim()
 }
 
-// Claims in words that the profile doesn't back are trimmed or removed. The larger model does the check,
-// because on the live site the fast one passed made-up results as supported. If the check can't run
-// (rate limit, timeout), the letter still goes out: its figures were already checked above.
-async function factCheck(letter: string, profile: string, sources: string[], deadline: number): Promise<string> {
+// Lists the claims in words that the profile doesn't back, on the larger model (the fast one passed
+// made-up results as supported). Null when the check can't run (rate limit, timeout).
+async function findUnsupported(letter: string, profile: string, deadline: number): Promise<UnsupportedClaim[] | null> {
   try {
     const result = await generateJson<{ unsupported: UnsupportedClaim[] }>(
       factCheckPrompt(letter, profile), 'letter_fact_check', FACT_CHECK_SCHEMA, { deadline, model: 'large' }
     )
-    if (!result.unsupported?.length) {
-      console.log('[cover-letter] fact-check found nothing to trim')
-      return letter
-    }
-    console.log(`[cover-letter] fact-check trimmed ${result.unsupported.length} claim(s): ${result.unsupported.map(c => c.claim).join('; ').slice(0, 200)}`)
-    return applyFactCheck(letter, result.unsupported, sources) || letter
+    return result.unsupported || []
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
     console.error('[cover-letter] fact-check skipped:', message.slice(0, 120))
-    return letter
+    return null
   }
+}
+
+// Removes sentences with figures that none of the sources contain.
+function dropInventedFigures(letter: string, sources: string[]): string {
+  const invented = inventedNumbers(letter, sources)
+  if (!invented.length) return letter
+  console.log(`[cover-letter] removed sentences with invented figures: ${invented.join(', ')}`)
+  return dropSentencesWith(letter, invented)
 }
 
 export async function POST(request: Request) {
@@ -162,22 +167,37 @@ Before you answer, check every number in your letter against CANDIDATE DATA and 
     let content: string
     try {
       content = await generateText(prompt, { deadline })
-      let invented = inventedNumbers(content, sources)
+      const invented = inventedNumbers(content, sources)
       if (invented.length && deadline - Date.now() > 15_000 + FACT_CHECK_RESERVE_MS) {
         const retry = await generateText(
           `${prompt}\nYour previous draft used figures that are not in CANDIDATE DATA or the job listing: ${invented.join(', ')}. Write the letter again without any figure that isn't there.`,
           { deadline }
         ).catch(() => null)
-        if (retry) {
-          content = retry
-          invented = inventedNumbers(content, sources)
+        if (retry) content = retry
+      }
+      content = dropInventedFigures(content, sources)
+
+      // Claims in words: rewrite once without them when there is time, check the rewrite, and remove
+      // whatever flagged sentence is left. If the check can't run, the number-checked letter goes out.
+      let claims = await findUnsupported(content, profile, deadline)
+      if (claims?.length && deadline - Date.now() > REWRITE_MIN_MS) {
+        const rewrite = await generateText(`${prompt}\n${withoutClaimsNote(claims)}`, { deadline }).catch(() => null)
+        if (rewrite) {
+          const checkedRewrite = dropInventedFigures(rewrite, sources)
+          const rewriteClaims = await findUnsupported(checkedRewrite, profile, deadline)
+          if (rewriteClaims) {
+            content = checkedRewrite
+            claims = rewriteClaims
+          }
         }
       }
-      if (invented.length) {
-        console.log(`[cover-letter] removed sentences with invented figures: ${invented.join(', ')}`)
-        content = dropSentencesWith(content, invented)
+      if (claims?.length) {
+        console.log(`[cover-letter] removed ${claims.length} unsupported claim(s): ${claims.map(c => c.claim).join('; ').slice(0, 200)}`)
+        content = dropClaimSentences(content, claims)
+        if (!content) throw new Error('No supported sentences left in the letter')
+      } else if (claims) {
+        console.log('[cover-letter] fact-check found nothing unsupported')
       }
-      content = await factCheck(content, profile, sources, deadline)
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
       console.error('[cover-letter] generation failed:', message.slice(0, 120))
