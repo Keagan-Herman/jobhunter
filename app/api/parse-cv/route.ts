@@ -104,7 +104,7 @@ Return exactly this structure:
   "company": "current or most recent company name",
   "education": "highest qualification and institution",
   "skills": ["skill1", "skill2", "skill3"],
-  "experience": "2-3 sentence summary of work experience",
+  "experience": "3-4 sentence summary of work experience that keeps the CV's own results and figures exactly as written (never add a figure the CV doesn't state)",
   "projects": "notable projects mentioned",
   "search_terms": ["search term 1", "search term 2", "search term 3", "search term 4"]
 }

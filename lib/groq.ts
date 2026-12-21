@@ -35,6 +35,29 @@ export async function generateContent(prompt: string): Promise<string> {
   )
 }
 
+// Whole reply from the larger model, for text that is checked before anyone sees it (cover letters).
+export async function generateText(prompt: string, options: { deadline?: number } = {}): Promise<string> {
+  return withDeadlineRetry(
+    async (timeoutMs) => {
+      const response = await withTimeout(
+        groq.chat.completions.create({
+          model: MODEL,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.3,
+          max_tokens: 1500,
+          reasoning_effort: 'low',
+        }, { maxRetries: 0, timeout: timeoutMs }),
+        timeoutMs,
+        'Groq text call'
+      )
+      const content = response.choices[0]?.message?.content
+      if (!content) throw new Error('Empty response from Groq')
+      return content.trim()
+    },
+    { attempts: 3, attemptTimeoutMs: 25000, deadline: options.deadline, label: 'generateText' }
+  )
+}
+
 export async function* streamContent(prompt: string): AsyncGenerator<string> {
   const stream = await groq.chat.completions.create({
     model: MODEL,
