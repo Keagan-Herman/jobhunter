@@ -14,7 +14,7 @@ People running their own job search who want one place to find, rank and track r
 
 - **Job scanning**: fetches live listings from Adzuna, JSearch and any company career pages you add (Greenhouse or Lever), removes duplicate listings, scores each one (0-100) against your parsed CV, seniority, work style, and salary expectations
 - **CV parsing**: extracts skills, experience, and projects from a PDF (via `unpdf`) or Word `.docx` CV (read in `lib/docx-text.ts`, no extra dependency) + Groq, with a sample CV to try it without uploading your own
-- **Cover letter generation**: context-aware drafts that reference the specific job and your background. Each draft is checked before you see it: figures that aren't in your profile or the listing are removed, and a second pass trims claims your profile doesn't back (roles, team sizes, mentoring, tools on a project)
+- **Cover letter generation**: context-aware drafts that reference the specific job and your background. Each draft is checked before you see it: figures that aren't in your profile or the listing are removed, and a second pass finds claims your profile doesn't back (roles, results, mentoring, tools on a project), rewrites the letter without them and removes any that remain
 - **Behavioral calibration**: scoring improves as you skip or apply to roles
 - **Application tracking**: status, contacts, interview dates, notes per listing, and a final outcome (offer, rejected, no reply, withdrew) that moves it to Closed
 - **Follow-up reminders**: applying sets a follow-up date a week out; due follow-ups show on the dashboard and in the daily email

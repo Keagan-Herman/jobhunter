@@ -37,59 +37,32 @@ export function dropSentencesWith(letter: string, numbers: string[]): string {
 }
 
 // A second pass for claims in words ("mentored junior engineers", "led a team of five"): a model lists
-// each sentence that says something the sources don't back, with that sentence trimmed to what they do.
+// each sentence that says something the sources don't back. The letter is then rewritten without those
+// claims, and any flagged sentence that is still there is removed whole, which keeps the grammar intact.
 export interface UnsupportedClaim {
   sentence: string
   claim: string
-  fixed: string
-}
-
-const WORD = /[a-z0-9#+.]+/g
-
-function words(text: string): string[] {
-  return (text.toLowerCase().match(WORD) || []).map(w => w.replace(/\.+$/, '')).filter(Boolean)
-}
-
-// A trimmed sentence may only reuse the original's words, plus a few joining words for grammar.
-// Anything more and the "fix" could be adding a claim of its own, so the sentence is dropped instead.
-export function onlyTrims(original: string, fixed: string, allowedNewWords = 3): boolean {
-  const known = new Set(words(original))
-  const fresh = words(fixed).filter(w => !known.has(w))
-  return fresh.length <= allowedNewWords && words(fixed).length < words(original).length
 }
 
 function squash(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
-// A trimmed sentence keeps the original's closing punctuation, so it doesn't run into the next one.
-function endLike(original: string, fixed: string): string {
-  if (!fixed) return fixed
-  const end = original.match(/[.!?]["')\]]*$/)?.[0]
-  if (!end || /[.!?]["')\]]*$/.test(fixed)) return fixed
-  return fixed.replace(/[,;:\s]+$/, '') + end
-}
-
-// Applies the fact-check: each flagged sentence becomes its trimmed version when that only removes
-// words and adds no figure, and is dropped otherwise. Sentences the model quoted wrongly are left alone.
-export function applyFactCheck(letter: string, claims: UnsupportedClaim[], sources: string[]): string {
-  if (!claims.length) return letter
-  const paragraphs = letter.split(/\n{2,}/).map(p => sentences(p).map(s => s.trim()))
-  for (const claim of claims) {
-    const target = squash(claim.sentence)
-    if (!target) continue
-    const fixed = endLike(target, squash(claim.fixed || ''))
-    const usable = fixed && onlyTrims(target, fixed) && inventedNumbers(fixed, sources).length === 0
-    for (const paragraph of paragraphs) {
-      for (let i = 0; i < paragraph.length; i++) {
-        if (squash(paragraph[i]) === target) paragraph[i] = usable ? fixed : ''
-      }
-    }
-  }
-  return paragraphs
-    .map(p => p.filter(Boolean).join(' ').trim())
+// Drops each flagged sentence, keeping paragraph breaks. Sentences the model quoted wrongly are left alone.
+export function dropClaimSentences(letter: string, claims: UnsupportedClaim[]): string {
+  const targets = new Set(claims.map(c => squash(c.sentence)).filter(Boolean))
+  if (!targets.size) return letter
+  return letter
+    .split(/\n{2,}/)
+    .map(paragraph => sentences(paragraph).filter(s => !targets.has(squash(s))).join(' ').trim())
     .filter(Boolean)
     .join('\n\n')
+}
+
+// Added to the writing prompt when the check found claims, so the next draft leaves them out.
+export function withoutClaimsNote(claims: UnsupportedClaim[]): string {
+  return `Your previous draft made claims that CANDIDATE DATA does not support: ${claims.map(c => `"${c.claim}"`).join('; ')}. ` +
+    'Write the letter again without them, and do not replace them with any other claim, result or technology that CANDIDATE DATA does not state.'
 }
 
 export const FACT_CHECK_SCHEMA = {
@@ -101,10 +74,9 @@ export const FACT_CHECK_SCHEMA = {
         type: 'object',
         properties: {
           sentence: { type: 'string' },
-          claim: { type: 'string' },
-          fixed: { type: 'string' }
+          claim: { type: 'string' }
         },
-        required: ['sentence', 'claim', 'fixed'],
+        required: ['sentence', 'claim'],
         additionalProperties: false
       }
     }
@@ -135,7 +107,6 @@ Statements about the target company, enthusiasm, and the closing request for a c
 For each unsupported sentence return:
 - sentence: the sentence copied exactly from the letter
 - claim: the part that is not supported, in a few words
-- fixed: the same sentence with only the unsupported part removed, adding no new words or facts, or an empty string if nothing true is left
 
 Return an empty list when every claim is supported.
 `.trim()

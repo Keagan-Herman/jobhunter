@@ -1,4 +1,4 @@
-import { inventedNumbers, dropSentencesWith, numbersIn, applyFactCheck, onlyTrims } from '@/lib/letter-check'
+import { inventedNumbers, dropSentencesWith, numbersIn, dropClaimSentences, withoutClaimsNote } from '@/lib/letter-check'
 
 const profile = 'Active users rose to 306 (up 512%). Improved load times by up to 50%. Diploma 2021-2023. Team of 12,000 users.'
 
@@ -27,59 +27,30 @@ describe('dropSentencesWith', () => {
   })
 })
 
-describe('applyFactCheck', () => {
-  const letter = 'I lead a UK screening platform with two-factor sign-in. I mentor junior engineers on Git and testing.\n\nAt IOSYSTEMS I was sole developer on two systems, steering a cross-functional team of five. I would like to talk next week.'
+describe('dropClaimSentences', () => {
+  const letter = 'I lead a UK screening platform with two-factor sign-in. I mentor junior engineers on Git and testing.\n\nAt IOSYSTEMS I was sole developer on two systems. The architecture reduced release friction. I would like to talk next week.'
 
-  test('swaps a flagged sentence for its trimmed version', () => {
-    const out = applyFactCheck(letter, [{
-      sentence: 'At IOSYSTEMS I was sole developer on two systems, steering a cross-functional team of five.',
-      claim: 'steering a team of five',
-      fixed: 'At IOSYSTEMS I was sole developer on two systems.'
-    }], [profile])
-    expect(out).toBe('I lead a UK screening platform with two-factor sign-in. I mentor junior engineers on Git and testing.\n\nAt IOSYSTEMS I was sole developer on two systems. I would like to talk next week.')
+  test('removes each flagged sentence whole and keeps paragraphs', () => {
+    expect(dropClaimSentences(letter, [
+      { sentence: 'I mentor junior engineers on Git and testing.', claim: 'mentoring' },
+      { sentence: 'The architecture reduced release friction.', claim: 'reduced release friction' }
+    ])).toBe('I lead a UK screening platform with two-factor sign-in.\n\nAt IOSYSTEMS I was sole developer on two systems. I would like to talk next week.')
   })
 
-  test('drops a sentence when nothing true is left', () => {
-    const out = applyFactCheck(letter, [{ sentence: 'I mentor junior engineers on Git and testing.', claim: 'mentoring', fixed: '' }], [profile])
-    expect(out).not.toContain('mentor')
-    expect(out.startsWith('I lead a UK screening platform with two-factor sign-in.\n\n')).toBe(true)
-  })
-
-  test('drops the sentence when the "fix" adds new words or a figure', () => {
-    const out = applyFactCheck(letter, [{
-      sentence: 'I mentor junior engineers on Git and testing.',
-      claim: 'mentoring',
-      fixed: 'I coached 8 graduate developers through a Kubernetes migration.'
-    }], [profile])
-    expect(out).not.toContain('coached')
-    expect(out).not.toContain('mentor')
-  })
-
-  test('ignores a sentence the checker misquoted and matches across spacing', () => {
-    expect(applyFactCheck(letter, [{ sentence: 'Something not in the letter.', claim: 'x', fixed: '' }], [profile])).toBe(letter)
-    const out = applyFactCheck(letter, [{ sentence: 'I mentor  junior engineers on Git and testing. ', claim: 'mentoring', fixed: '' }], [profile])
-    expect(out).not.toContain('mentor')
-  })
-
-  test('keeps the full stop when the trimmed sentence drops it', () => {
-    const out = applyFactCheck('I built REST APIs and mentored junior contributors. I am keen to talk.', [{
-      sentence: 'I built REST APIs and mentored junior contributors.',
-      claim: 'mentoring',
-      fixed: 'I built REST APIs'
-    }], [profile])
-    expect(out).toBe('I built REST APIs. I am keen to talk.')
+  test('matches across spacing and ignores a sentence the checker misquoted', () => {
+    expect(dropClaimSentences(letter, [{ sentence: 'Something not in the letter.', claim: 'x' }])).toBe(letter)
+    expect(dropClaimSentences(letter, [{ sentence: ' I mentor  junior engineers on Git and testing. ', claim: 'm' }])).not.toContain('mentor')
   })
 
   test('keeps the letter as is when nothing is flagged', () => {
-    expect(applyFactCheck(letter, [], [profile])).toBe(letter)
+    expect(dropClaimSentences(letter, [])).toBe(letter)
   })
 })
 
-describe('onlyTrims', () => {
-  test('accepts a shorter sentence built from the same words', () => {
-    expect(onlyTrims('I built Docker services for the platform and CI pipelines.', 'I built CI pipelines.')).toBe(true)
-  })
-  test('rejects a rewrite that adds claims or is no shorter', () => {
-    expect(onlyTrims('I built CI pipelines.', 'I built CI pipelines for a bank with Kubernetes and Terraform.')).toBe(false)
+describe('withoutClaimsNote', () => {
+  test('lists the claims to leave out', () => {
+    const note = withoutClaimsNote([{ sentence: 's', claim: 'mentoring junior engineers' }, { sentence: 't', claim: 'reduced release friction' }])
+    expect(note).toContain('"mentoring junior engineers"; "reduced release friction"')
+    expect(note).toContain('do not replace them')
   })
 })
