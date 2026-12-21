@@ -4,6 +4,10 @@ import { withTimeout } from '@/lib/timeout'
 import { extractText } from 'unpdf'
 import { ensureLocalUser } from '@/lib/db/user';
 import { takeDailyLimit } from '@/lib/usage'
+import { extractDocxText, isDocx, isPdf, plainPunctuation } from '@/lib/docx-text'
+
+// A two-page CV is about 6,000 characters; education usually comes last, so don't cut it off
+const MAX_CV_CHARS = 12000
 
 function cleanPdfText(text: string): string {
   return text
@@ -44,8 +48,9 @@ async function handleParseCV(request: Request) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 })
     }
 
-    if (!file.type.includes('pdf') && !file.name.endsWith('.pdf')) {
-      return NextResponse.json({ error: 'Please upload a PDF file' }, { status: 400 })
+    const kind = isPdf(file.name, file.type) ? 'pdf' : isDocx(file.name, file.type) ? 'docx' : null
+    if (!kind) {
+      return NextResponse.json({ error: 'Please upload a PDF or Word (.docx) file' }, { status: 400 })
     }
 
     if (file.size > 5 * 1024 * 1024) {
@@ -55,26 +60,34 @@ async function handleParseCV(request: Request) {
     let text: string
     try {
       const buffer = await file.arrayBuffer()
-      const { text: extracted } = await withTimeout(
-        extractText(new Uint8Array(buffer), { mergePages: true }),
-        15000,
-        'PDF parsing'
-      )
-      text = cleanPdfText(extracted).slice(0, 5000)
+      let extracted: string
+      if (kind === 'docx') {
+        extracted = extractDocxText(Buffer.from(buffer))
+      } else {
+        extracted = (await withTimeout(
+          extractText(new Uint8Array(buffer), { mergePages: true }),
+          15000,
+          'PDF parsing'
+        )).text
+      }
+      text = cleanPdfText(extracted).slice(0, MAX_CV_CHARS)
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err)
-      console.error('[parse-cv] PDF extraction failed:', msg)
+      console.error(`[parse-cv] ${kind} extraction failed:`, msg)
       const isTimeout = msg.toLowerCase().includes('timed out')
+      const label = kind === 'pdf' ? 'PDF' : 'Word file'
       return NextResponse.json({
         error: isTimeout
-          ? 'PDF took too long to process, try a smaller file'
-          : `Could not read PDF: ${msg.slice(0, 120)}`
+          ? `${label} took too long to process, try a smaller file`
+          : `Could not read this ${label}. Try saving it again, or upload a PDF.`
       }, { status: 400 })
     }
 
     if (!text.trim()) {
       return NextResponse.json({
-        error: 'Could not extract text from this PDF. Make sure it is not a scanned image.'
+        error: kind === 'pdf'
+          ? 'Could not extract text from this PDF. Make sure it is not a scanned image.'
+          : 'This Word file has no text to read.'
       }, { status: 400 })
     }
 
@@ -128,10 +141,10 @@ If any field is not found, use an empty string or empty array.
       job_title: String(parsed.job_title || ''),
       company: String(parsed.company || ''),
       education: String(parsed.education || ''),
-      skills: coerceToArray(parsed.skills),
+      skills: coerceToArray(parsed.skills).map(plainPunctuation),
       experience: String(parsed.experience || ''),
       projects: String(parsed.projects || ''),
-      search_terms: coerceToArray(parsed.search_terms),
+      search_terms: coerceToArray(parsed.search_terms).map(plainPunctuation),
     }
 
     return NextResponse.json({ success: true, profile: safeProfile })

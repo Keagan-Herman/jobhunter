@@ -211,11 +211,11 @@ export default function OnboardingPage() {
                     Import CV Data
                   </div>
                   <div className="text-[13px] text-ink-muted mb-6 sm:mb-8">
-                    Automatically populate your professional criteria from a PDF.
+                    Automatically populate your professional criteria from a PDF or Word CV.
                   </div>
                   <label className="inline-block bg-ink text-ink-inverse px-8 sm:px-10 py-4 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase cursor-pointer transition-all hover:bg-[#c5a059] shadow-md">
                     Upload CV / Resume
-                    <input type="file" accept=".pdf" onChange={handleImportCV} disabled={importing} className="hidden" />
+                    <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleImportCV} disabled={importing} className="hidden" />
                   </label>
                   <div className="mt-4">
                     <button type="button" onClick={handleUseSampleCV} className="font-mono text-[11px] font-bold tracking-[2px] uppercase text-[#c5a059] underline underline-offset-4 hover:text-[#1a1a1a]">

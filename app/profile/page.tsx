@@ -211,13 +211,13 @@ export default function ProfilePage() {
         <section className="bg-surface-1 border border-dashed border-line-strong rounded-sm p-8 text-center">
           <h2 className="font-syne text-lg font-bold text-ink mb-2 tracking-tight uppercase">Import your CV</h2>
           <p className="text-[13px] text-ink-muted mb-6 max-w-sm mx-auto">
-            Fill in your whole profile from a PDF CV. You can edit everything afterwards.
+            Fill in your whole profile from a PDF or Word CV. You can edit everything afterwards.
           </p>
           <label className={"inline-flex items-center gap-3 bg-ink text-ink-inverse px-8 py-4 rounded-sm font-mono text-[11px] font-bold tracking-[2px] uppercase transition-colors " + (importing ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:bg-[#c5a059]')}>
             {importing ? (
               <><span className="w-3 h-3 border-2 border-ink-inverse/40 border-t-ink-inverse animate-spin" aria-hidden="true" /> Reading your CV</>
-            ) : 'Upload PDF'}
-            <input type="file" accept=".pdf" onChange={handleImportCV} disabled={importing} className="sr-only" />
+            ) : 'Upload CV'}
+            <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={handleImportCV} disabled={importing} className="sr-only" />
           </label>
           <div role="status" aria-live="polite">
             {importing && <p className="mt-4 text-[12px] text-ink-muted">This usually takes a few seconds.</p>}

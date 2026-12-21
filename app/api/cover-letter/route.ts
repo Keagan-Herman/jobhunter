@@ -90,11 +90,11 @@ export async function POST(request: Request) {
     const contextGuide = {
       first_job: 'This is their first job, emphasise potential, education, and eagerness to learn over experience',
       career_change: 'They are changing careers, emphasise transferable skills and motivation for the change',
-      experienced: 'They are an experienced hire, lead with impact and specific achievements'
+      experienced: 'They are an experienced hire, lead with impact and the specific achievements in their CV data'
     }
 
     const prompt = `
-You are a elite ghostwriter for top-tier software engineers. Your goal is to write a cover letter that sounds authentic, high-impact, and irresistibly relevant.
+You are an elite ghostwriter for top-tier software engineers. Your goal is to write a cover letter that sounds authentic, high-impact, and irresistibly relevant.
 
 CANDIDATE DATA:
 ${profile}
@@ -116,9 +116,10 @@ WRITING PARAMETERS:
 - Career context: ${contextGuide[preferences.context as keyof typeof contextGuide]}
 
 MISSION-CRITICAL RULES:
+0. TRUTH FIRST: The candidate will send this letter under their own name, so every claim must come from CANDIDATE DATA. Never invent numbers, percentages, user counts, uptime, team sizes, job titles, employers, certifications, tools or results. Do not claim experience with a technology unless it appears in CANDIDATE DATA. If the job asks for something the candidate lacks, either leave it out or say plainly they would be learning it. When the data has no figure, describe the work without one.
 1. NO CLICHÉS: Absolute ban on "passionate", "motivated", "dynamic", "team player", "highly skilled", "looking for a challenge".
 2. NO WEAK OPENINGS: Do not start with "I am writing to...", "My name is...", or "I was excited to see...". Start with a punchy value proposition or a specific observation about the company's product/engineering.
-3. SHOW, DON'T TELL: Instead of saying you're good at React, reference a specific challenge you've solved that matches the job's requirements.
+3. SHOW, DON'T TELL: Instead of saying you're good at React, reference specific work from CANDIDATE DATA that matches the job's requirements.
 4. BE CONCISE: Respect the reader's time. Every sentence must earn its place.
 5. CALL TO ACTION: End with a confident, direct next step.
 6. FORMAT: No headers, no "Dear X", no "Sincerely". Just the core narrative paragraphs.

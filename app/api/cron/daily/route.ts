@@ -11,10 +11,11 @@ import { checkReceipts, pushShortlist } from '@/lib/push'
 
 export const maxDuration = 60
 
-// One scan takes up to ~45s (fetching plus a 40s scoring deadline), so only start a new user while
+// One scan takes up to ~40s (fetching plus scoring that stops 40s after the run starts), so only start a new user while
 // there is clearly time for it. On Vercel Hobby the cron runs once a day, so in practice this serves
 // one or two users per run; Pro (more frequent crons or a longer maxDuration) raises that.
 const START_BUDGET_MS = 12_000
+const CRON_SCORING_END_MS = 40_000
 
 // Morning run: scan for each person who has the daily email or the phone notification on, then send
 // their top new matches by email and push.
@@ -53,7 +54,8 @@ export async function GET(request: Request) {
       if (Date.now() - started > START_BUDGET_MS) break
       const entry = { user: profile.id, scan: 'skipped', email: 'skipped', push: 'skipped' }
       try {
-        const scan = await runScan(profile.id, { ignoreCooldown: true })
+        // Scoring stops in time to leave room for the shortlist, email and push before the 60s limit
+        const scan = await runScan(profile.id, { ignoreCooldown: true, deadline: started + CRON_SCORING_END_MS })
         entry.scan = scan.success ? `saved ${scan.saved}` : scan.error
         // Stored even when the email is off, so the phone app shows the same morning shortlist
         const date = await ensureShortlist(profile.id)

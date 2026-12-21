@@ -45,10 +45,11 @@ export function Notification({ message, type, onClose, duration = 5000 }: Notifi
   const currentStyle = styles[type]
 
   return (
-    <div className={`fixed top-8 right-8 z-50 transition-[transform,opacity] duration-500 ${isVisible ? 'translate-y-0 opacity-100' : '-translate-y-4 opacity-0'}`}>
+    // Bottom right with a solid backing: at the top it sat over the job panel's close button
+    <div className={`fixed bottom-8 right-8 left-8 sm:left-auto sm:max-w-md z-[60] bg-surface-1 rounded-sm shadow-lg transition-[transform,opacity] duration-500 ${isVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
       <div role={type === 'error' ? 'alert' : 'status'} aria-live={type === 'error' ? 'assertive' : 'polite'} className={`flex items-center gap-4 px-6 py-4 rounded-sm border ${currentStyle.bg} ${currentStyle.border}`}>
         <div className={`w-2 h-2 ${currentStyle.accent} animate-pulse`} />
-        <span className={`text-[10px] font-mono font-bold uppercase tracking-[2px] ${currentStyle.text}`}>
+        <span className={`flex-1 text-[11px] font-mono font-bold uppercase tracking-[1.5px] leading-relaxed ${currentStyle.text}`}>
           {message}
         </span>
         <button
