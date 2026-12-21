@@ -61,6 +61,15 @@ describe('applyFactCheck', () => {
     expect(out).not.toContain('mentor')
   })
 
+  test('keeps the full stop when the trimmed sentence drops it', () => {
+    const out = applyFactCheck('I built REST APIs and mentored junior contributors. I am keen to talk.', [{
+      sentence: 'I built REST APIs and mentored junior contributors.',
+      claim: 'mentoring',
+      fixed: 'I built REST APIs'
+    }], [profile])
+    expect(out).toBe('I built REST APIs. I am keen to talk.')
+  })
+
   test('keeps the letter as is when nothing is flagged', () => {
     expect(applyFactCheck(letter, [], [profile])).toBe(letter)
   })

@@ -62,6 +62,14 @@ function squash(text: string): string {
   return text.replace(/\s+/g, ' ').trim()
 }
 
+// A trimmed sentence keeps the original's closing punctuation, so it doesn't run into the next one.
+function endLike(original: string, fixed: string): string {
+  if (!fixed) return fixed
+  const end = original.match(/[.!?]["')\]]*$/)?.[0]
+  if (!end || /[.!?]["')\]]*$/.test(fixed)) return fixed
+  return fixed.replace(/[,;:\s]+$/, '') + end
+}
+
 // Applies the fact-check: each flagged sentence becomes its trimmed version when that only removes
 // words and adds no figure, and is dropped otherwise. Sentences the model quoted wrongly are left alone.
 export function applyFactCheck(letter: string, claims: UnsupportedClaim[], sources: string[]): string {
@@ -70,7 +78,7 @@ export function applyFactCheck(letter: string, claims: UnsupportedClaim[], sourc
   for (const claim of claims) {
     const target = squash(claim.sentence)
     if (!target) continue
-    const fixed = squash(claim.fixed || '')
+    const fixed = endLike(target, squash(claim.fixed || ''))
     const usable = fixed && onlyTrims(target, fixed) && inventedNumbers(fixed, sources).length === 0
     for (const paragraph of paragraphs) {
       for (let i = 0; i < paragraph.length; i++) {
@@ -115,7 +123,14 @@ ${candidateData}
 COVER LETTER:
 ${letter}
 
-Find every sentence in the letter that claims something about the candidate that CANDIDATE DATA does not support: roles, responsibilities, team sizes, mentoring or leading people, employers, clients, technologies used on a given project, certifications, results or figures. Statements about the target company, enthusiasm, and the closing request for a conversation are fine. Reasonable rewording of what CANDIDATE DATA says is fine.
+Find every sentence in the letter that claims something about the candidate that CANDIDATE DATA does not support. Check each of these:
+- roles, titles, responsibilities, team sizes, mentoring, managing or leading people
+- employers, clients, projects and certifications
+- which technologies were used on which project: a skill listed in CANDIDATE DATA does not mean it was used on a particular project unless the data links them
+- outcomes and impact: "reduced release friction", "improved reliability", "cut costs", "increased adoption" and the like count only when CANDIDATE DATA states that result
+- numbers, figures and scale ("UK-wide", "thousands of users")
+
+Statements about the target company, enthusiasm, and the closing request for a conversation are fine. Plain rewording that keeps the same meaning as CANDIDATE DATA is fine; anything that adds to it is not.
 
 For each unsupported sentence return:
 - sentence: the sentence copied exactly from the letter
