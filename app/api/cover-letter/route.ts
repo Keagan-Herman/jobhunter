@@ -1,7 +1,8 @@
 import { db } from '@/lib/db';
 import { jobs, profiles, coverLetters, coverLetterPatterns } from '@/lib/db/schema';
 import { eq, and, desc } from 'drizzle-orm';
-import { streamContent } from '@/lib/groq'
+import { generateText } from '@/lib/groq'
+import { inventedNumbers, dropSentencesWith } from '@/lib/letter-check'
 import { NextResponse } from 'next/server'
 import { getUserProfile } from '@/lib/profile'
 import { ensureLocalUser } from '@/lib/db/user';
@@ -10,6 +11,8 @@ import { takeDailyLimit } from '@/lib/usage'
 import { focusDescription, fenceUntrusted, UNTRUSTED_NOTE } from '@/lib/job-text'
 
 export const maxDuration = 60
+// Two drafts at most, and both must finish well inside the 60s limit
+const LETTER_BUDGET_MS = 50_000
 
 async function getUserPreferences(userId: string): Promise<{
   tone: string, length: string, context: string
@@ -51,6 +54,7 @@ Incorporate these patterns naturally into this cover letter.
 }
 
 export async function POST(request: Request) {
+  const deadline = Date.now() + LETTER_BUDGET_MS
   try {
     const userId = await ensureLocalUser();
 
@@ -123,52 +127,55 @@ MISSION-CRITICAL RULES:
 4. BE CONCISE: Respect the reader's time. Every sentence must earn its place.
 5. CALL TO ACTION: End with a confident, direct next step.
 6. FORMAT: No headers, no "Dear X", no "Sincerely". Just the core narrative paragraphs.
+
+Before you answer, check every number in your letter against CANDIDATE DATA and the job listing. Remove any number, percentage or count that is not written there.
 `
 
-    const encoder = new TextEncoder()
-    const stream = streamContent(prompt)
-
-    const readableStream = new ReadableStream({
-      async start(controller) {
-        let fullContent = ''
-        try {
-          for await (const chunk of stream) {
-            fullContent += chunk
-            controller.enqueue(encoder.encode(chunk))
-          }
-
-          const existing = await db.query.coverLetters.findFirst({
-            where: eq(coverLetters.job_id, jobId),
-            orderBy: [desc(coverLetters.version)],
-            columns: {
-                id: true,
-                version: true
-            }
-          });
-
-          const nextVersion = existing?.version ? existing.version + 1 : 1
-
-          await db.insert(coverLetters).values({
-              id: uuidv4(),
-              job_id: jobId,
-              content: fullContent,
-              version: nextVersion,
-              user_id: userId
-          });
-
-          controller.close()
-        } catch (err: unknown) {
-          controller.error(err)
+    // The letter is checked before it is shown: any figure that isn't in the profile, the listing or
+    // the user's own past patterns gets one rewrite, and sentences still carrying one are removed.
+    const sources = [profile, patterns, job.title, job.company, job.description || '']
+    let content: string
+    try {
+      content = await generateText(prompt, { deadline })
+      let invented = inventedNumbers(content, sources)
+      if (invented.length && deadline - Date.now() > 15_000) {
+        const retry = await generateText(
+          `${prompt}\nYour previous draft used figures that are not in CANDIDATE DATA or the job listing: ${invented.join(', ')}. Write the letter again without any figure that isn't there.`,
+          { deadline }
+        ).catch(() => null)
+        if (retry) {
+          content = retry
+          invented = inventedNumbers(content, sources)
         }
       }
-    })
-
-    return new Response(readableStream, {
-      headers: {
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache',
-        'Connection': 'keep-alive',
+      if (invented.length) {
+        console.log(`[cover-letter] removed sentences with invented figures: ${invented.join(', ')}`)
+        content = dropSentencesWith(content, invented)
       }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err)
+      console.error('[cover-letter] generation failed:', message.slice(0, 120))
+      await quota.refund().catch(() => {})
+      return NextResponse.json({ error: 'Could not write the cover letter just now. Please try again in a minute.' }, { status: 503 })
+    }
+
+    const existing = await db.query.coverLetters.findFirst({
+      where: eq(coverLetters.job_id, jobId),
+      orderBy: [desc(coverLetters.version)],
+      columns: { id: true, version: true }
+    });
+    const nextVersion = existing?.version ? existing.version + 1 : 1
+    await db.insert(coverLetters).values({
+      id: uuidv4(),
+      job_id: jobId,
+      content,
+      version: nextVersion,
+      user_id: userId
+    });
+
+    // Plain text in one piece; the dashboard reads the body the same way it read the old stream
+    return new Response(content, {
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
     })
 
   } catch (err: unknown) {
