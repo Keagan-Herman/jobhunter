@@ -38,7 +38,7 @@ export function RadialScore({ score, size = 54 }: { score: number | null, size?:
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
         <span className="text-[10px] font-mono font-bold" style={{ color }} title={score === null ? 'Not scored yet' : undefined}>
-          {score === null ? '–' : `${score}%`}
+          {score === null ? '?' : `${score}%`}
         </span>
       </div>
     </div>

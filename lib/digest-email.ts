@@ -65,7 +65,7 @@ export function buildDigest(input: { firstName: string; jobs: DigestJob[]; siteU
       <tr><td style="padding:16px 0;border-bottom:1px solid #e2e2d9;">
         <div style="font-size:15px;font-weight:600;color:#1a1a17;">${link ? `<a href="${escapeHtml(link)}" style="color:#1a1a17;">${title}</a>` : title}</div>
         <div style="font-size:13px;color:#6b6b63;margin-top:2px;">${escapeHtml(job.company)}${job.location ? ` · ${escapeHtml(job.location)}` : ''}</div>
-        <div style="font-size:13px;color:#2b6777;margin-top:6px;font-family:monospace;">${job.score ?? '–'}% match</div>
+        <div style="font-size:13px;color:#2b6777;margin-top:6px;font-family:monospace;">${job.score === null ? 'Not scored' : `${job.score}% match`}</div>
         ${job.score_reason ? `<div style="font-size:13px;color:#3d3d38;margin-top:4px;">${escapeHtml(job.score_reason)}</div>` : ''}
         ${gaps ? `<div style="font-size:12px;color:#8a8a80;margin-top:4px;">Missing: ${gaps}</div>` : ''}
       </td></tr>`
@@ -96,7 +96,7 @@ export function buildDigest(input: { firstName: string; jobs: DigestJob[]; siteU
       ? `Hi ${input.firstName || 'there'}, here are your best new matches from this morning's scan.`
       : `Hi ${input.firstName || 'there'}, no new matches this morning, but some applications need a nudge.`,
     '',
-    ...jobs.map(job => `${job.score ?? '–'}%  ${job.title} at ${job.company}${job.location ? ` (${job.location})` : ''}${job.url ? `\n     ${job.url}` : ''}`),
+    ...jobs.map(job => `${job.score === null ? 'Not scored' : `${job.score}%`}  ${job.title} at ${job.company}${job.location ? ` (${job.location})` : ''}${job.url ? `\n     ${job.url}` : ''}`),
     ...(followUps.length ? ['', 'Follow-ups due:', ...followUps.map(item => `- ${item.title} at ${item.company}: ${item.message}`)] : []),
     '',
     dashboard ? `Dashboard: ${dashboard}` : ''

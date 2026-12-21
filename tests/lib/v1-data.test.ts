@@ -66,7 +66,10 @@ afterAll(() => {
   if (previousUrl === undefined) delete process.env.TURSO_DATABASE_URL
   else process.env.TURSO_DATABASE_URL = previousUrl
   if (previousToken !== undefined) process.env.TURSO_AUTH_TOKEN = previousToken
-  for (const suffix of ['', '-wal', '-shm', '-journal']) fs.rmSync(dbFile + suffix, { force: true })
+  // Windows keeps the native handle on the file for a moment after close(); the OS temp folder clears it later
+  for (const suffix of ['', '-wal', '-shm', '-journal']) {
+    try { fs.rmSync(dbFile + suffix, { force: true }) } catch { /* temp file, left for the OS */ }
+  }
 })
 
 describe('daily shortlist', () => {

@@ -12,7 +12,7 @@
             "schedule": "0 8 30 * * *"
         },
         {
-            "path": "/api/notify?secret=jgdsfkjhkeslilesuigtiuhewjetgiuewyoitihfkldshnrkjgewytryfwusfjhlskjeuitasiudfjhaskjrey3i8i38354y32896trhweklrhliewh",
+            "path": "/api/notify",
             "schedule": "0 9 * * *"
         }
     ]
